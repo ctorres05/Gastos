@@ -1,0 +1,124 @@
+@page "/conceptos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ConceptoService ConceptoService
+@inject NavigationManager Nav
+
+<PageTitle>Conceptos</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Conceptos del Presupuesto</h3>
+    <button class="btn btn-primary" @onclick="NuevoConcepto">+ Nuevo Concepto</button>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <select class="form-select" @bind="filtroTipo">
+            <option value="">Todos los tipos</option>
+            <option value="Ingreso">Ingreso</option>
+            <option value="Egreso">Egreso</option>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <select class="form-select" @bind="filtroActivo">
+            <option value="">Todos</option>
+            <option value="true">Solo activos</option>
+            <option value="false">Solo inactivos</option>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <button class="btn btn-secondary w-100" @onclick="CargarConceptos">Filtrar</button>
+    </div>
+</div>
+
+@if (conceptos is null)
+{
+    <p>Cargando...</p>
+}
+else if (!conceptos.Any())
+{
+    <div class="alert alert-info">No hay conceptos que coincidan con el filtro.</div>
+}
+else
+{
+    <table class="table table-hover table-bordered">
+        <thead class="table-dark">
+            <tr>
+                <th>Nombre</th>
+                <th>Tipo</th>
+                <th>Descripcion</th>
+                <th>Estado</th>
+                <th class="text-center">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in conceptos)
+            {
+                <tr>
+                    <td>@c.Nombre</td>
+                    <td>
+                        <span class="badge @(c.Tipo == TipoConcepto.Ingreso ? "bg-success" : "bg-danger")">
+                            @c.Tipo
+                        </span>
+                    </td>
+                    <td>@c.Descripcion</td>
+                    <td>
+                        <span class="badge @(c.Activo ? "bg-primary" : "bg-secondary")">
+                            @(c.Activo ? "Activo" : "Inactivo")
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => Editar(c.Id)">Editar</button>
+                        <button class="btn btn-sm @(c.Activo ? "btn-outline-warning" : "btn-outline-success")"
+                                @onclick="() => ToggleActivo(c)">
+                            @(c.Activo ? "Desactivar" : "Activar")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (!string.IsNullOrEmpty(mensaje))
+{
+    <div class="alert alert-success mt-3">@mensaje</div>
+}
+
+@code {
+    private List<Concepto>? conceptos;
+    private string filtroTipo = "";
+    private string filtroActivo = "true";
+    private string mensaje = "";
+
+    protected override async Task OnInitializedAsync() => await CargarConceptos();
+
+    private async Task CargarConceptos()
+    {
+        bool? activo = filtroActivo switch
+        {
+            "true" => true,
+            "false" => false,
+            _ => null
+        };
+
+        var todos = await ConceptoService.GetAllAsync(activo);
+
+        conceptos = string.IsNullOrEmpty(filtroTipo)
+            ? todos
+            : todos.Where(c => c.Tipo.ToString() == filtroTipo).ToList();
+    }
+
+    private void NuevoConcepto() => Nav.NavigateTo("/conceptos/nuevo");
+
+    private void Editar(int id) => Nav.NavigateTo($"/conceptos/editar/{id}");
+
+    private async Task ToggleActivo(Concepto concepto)
+    {
+        await ConceptoService.ToggleActivoAsync(concepto.Id);
+        mensaje = $"Concepto '{concepto.Nombre}' {(concepto.Activo ? "desactivado" : "activado")} correctamente.";
+        await CargarConceptos();
+        await Task.Delay(3000);
+        mensaje = "";
+    }
+}

@@ -1,0 +1,256 @@
+@page "/gastos/nuevo"
+@page "/gastos/editar/{Id:int}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject GastoService GastoService
+@inject PresupuestoService PresupuestoService
+@inject ConceptoService ConceptoService
+@inject AuthenticationStateProvider AuthState
+@inject NavigationManager Nav
+
+<PageTitle>@(Id > 0 ? "Editar Gasto" : "Cargar Gasto")</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">@(Id > 0 ? "Editar Gasto" : "Cargar Gasto")</h5>
+            </div>
+            <div class="card-body">
+
+                @if (!string.IsNullOrEmpty(errorMsg))
+                {
+                    <div class="alert alert-danger">@errorMsg</div>
+                }
+                @if (!string.IsNullOrEmpty(advertenciaMsg))
+                {
+                    <div class="alert alert-warning">@advertenciaMsg</div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label">Concepto <span class="text-danger">*</span></label>
+                    <select class="form-select" @bind="conceptoId" @bind:after="OnConceptoCambiado">
+                        <option value="0">-- Seleccionar concepto --</option>
+                        @foreach (var c in conceptos)
+                        {
+                            <option value="@c.Id">[@c.Tipo] @c.Nombre</option>
+                        }
+                    </select>
+                </div>
+
+                @if (conceptoId > 0 && presupuestoDetalle is not null)
+                {
+                    <div class="card mb-3 border-0 bg-light">
+                        <div class="card-body py-2">
+                            <div class="row text-center">
+                                <div class="col-4">
+                                    <small class="text-muted d-block">Presupuestado</small>
+                                    <strong class="text-primary">@presupuestoDetalle.ImportePresupuestado.ToString("C")</strong>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted d-block">Gastado</small>
+                                    <strong class="@(totalGastado > presupuestoDetalle.ImportePresupuestado ? "text-danger" : "text-success")">
+                                        @totalGastado.ToString("C")
+                                    </strong>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted d-block">Saldo</small>
+                                    @{
+                                        var saldo = presupuestoDetalle.ImportePresupuestado - totalGastado;
+                                    }
+                                    <strong class="@(saldo < 0 ? "text-danger" : "text-success")">
+                                        @saldo.ToString("C")
+                                    </strong>
+                                </div>
+                            </div>
+                            @if (totalGastado > presupuestoDetalle.ImportePresupuestado)
+                            {
+                                <div class="text-center mt-1">
+                                    <span class="badge bg-danger">Supera el presupuesto</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else if (conceptoId > 0 && presupuestoDetalle is null)
+                {
+                    <div class="alert alert-warning py-2">
+                        Este concepto no tiene importe presupuestado para el periodo seleccionado.
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label">Fecha <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control"
+                           value="@fecha.ToString("yyyy-MM-dd")"
+                           max="@DateTime.Now.ToString("yyyy-MM-dd")"
+                           @onchange="OnFechaCambiada" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Importe <span class="text-danger">*</span></label>
+                    <InputDecimal class="form-control" @bind-Value="importe" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Descripcion</label>
+                    <input type="text" class="form-control" @bind="descripcion"
+                           placeholder="Opcional..." maxlength="500" />
+                </div>
+
+                <div class="d-flex gap-2 justify-content-end mt-3">
+                    <button class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+                    <button class="btn btn-primary" @onclick="Guardar" disabled="@guardando">
+                        @(guardando ? "Guardando..." : "Guardar")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    [SupplyParameterFromQuery] public int mes { get; set; } = DateTime.Now.Month;
+    [SupplyParameterFromQuery] public int anio { get; set; } = DateTime.Now.Year;
+
+    private List<Concepto> conceptos = [];
+    private int conceptoId = 0;
+    private DateTime fecha = DateTime.Now;
+    private decimal importe = 0;
+    private string? descripcion;
+    private string errorMsg = "";
+    private string advertenciaMsg = "";
+    private bool guardando = false;
+
+    private PresupuestoMensual? presupuestoActual;
+    private PresupuestoMensualDetalle? presupuestoDetalle;
+    private decimal totalGastado = 0;
+    private string usuarioId = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        conceptos = await ConceptoService.GetAllAsync(soloActivos: true);
+
+        var authState = await AuthState.GetAuthenticationStateAsync();
+        usuarioId = authState.User.FindFirst(
+            System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+
+        if (Id > 0)
+        {
+            var gasto = await GastoService.GetByIdAsync(Id!.Value);
+            if (gasto is not null)
+            {
+                conceptoId = gasto.ConceptoId;
+                fecha = gasto.Fecha;
+                importe = gasto.Importe;
+                descripcion = gasto.Descripcion;
+                presupuestoActual = await PresupuestoService.GetByPeriodoAsync(
+                    gasto.PresupuestoMensual.Anio, gasto.PresupuestoMensual.Mes);
+                await ActualizarIndicador(excluirId: gasto.Id);
+            }
+        }
+        else
+        {
+            presupuestoActual = await PresupuestoService.GetByPeriodoAsync(anio, mes);
+        }
+    }
+
+    private async Task OnConceptoCambiado()
+    {
+        await ActualizarIndicador();
+    }
+
+    private async Task OnFechaCambiada(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value?.ToString(), out var nuevaFecha))
+        {
+            fecha = nuevaFecha;
+            presupuestoActual = await PresupuestoService.GetByPeriodoAsync(fecha.Year, fecha.Month);
+            if (presupuestoActual is null)
+                advertenciaMsg = $"No existe presupuesto para {fecha:MMMM yyyy}. Podra guardar el gasto pero no tendra presupuesto asociado.";
+            else
+                advertenciaMsg = "";
+            await ActualizarIndicador();
+        }
+    }
+
+    private async Task ActualizarIndicador(int excluirId = 0)
+    {
+        presupuestoDetalle = null;
+        totalGastado = 0;
+
+        if (conceptoId == 0 || presupuestoActual is null) return;
+
+        presupuestoDetalle = presupuestoActual.Detalles
+            .FirstOrDefault(d => d.ConceptoId == conceptoId);
+
+        totalGastado = excluirId > 0
+            ? await GastoService.GetTotalGastadoConceptoSinGastoAsync(presupuestoActual.Id, conceptoId, excluirId)
+            : await GastoService.GetTotalGastadoConceptoAsync(presupuestoActual.Id, conceptoId);
+    }
+
+    private async Task Guardar()
+    {
+        errorMsg = "";
+        guardando = true;
+
+        if (conceptoId == 0)
+        {
+            errorMsg = "Debe seleccionar un concepto.";
+            guardando = false;
+            return;
+        }
+        if (importe <= 0)
+        {
+            errorMsg = "El importe debe ser mayor a cero.";
+            guardando = false;
+            return;
+        }
+        if (string.IsNullOrEmpty(usuarioId))
+        {
+            errorMsg = "No se pudo identificar el usuario. Debe iniciar sesion.";
+            guardando = false;
+            return;
+        }
+
+        presupuestoActual = await PresupuestoService.GetByPeriodoAsync(fecha.Year, fecha.Month);
+        if (presupuestoActual is null)
+        {
+            errorMsg = $"No existe presupuesto para {fecha:MMMM yyyy}. Cree el presupuesto primero.";
+            guardando = false;
+            return;
+        }
+
+        if (Id > 0)
+        {
+            var gasto = await GastoService.GetByIdAsync(Id!.Value);
+            if (gasto is not null)
+            {
+                gasto.ConceptoId = conceptoId;
+                gasto.Fecha = fecha;
+                gasto.Importe = importe;
+                gasto.Descripcion = descripcion;
+                gasto.PresupuestoMensualId = presupuestoActual.Id;
+                await GastoService.ActualizarAsync(gasto);
+            }
+        }
+        else
+        {
+            var nuevo = new Gasto
+            {
+                ConceptoId = conceptoId,
+                UsuarioId = usuarioId,
+                Fecha = fecha,
+                Importe = importe,
+                Descripcion = descripcion,
+                PresupuestoMensualId = presupuestoActual.Id
+            };
+            await GastoService.CrearAsync(nuevo);
+        }
+
+        Nav.NavigateTo($"/gastos?mes={fecha.Month}&anio={fecha.Year}");
+    }
+
+    private void Cancelar() => Nav.NavigateTo($"/gastos?mes={mes}&anio={anio}");
+}

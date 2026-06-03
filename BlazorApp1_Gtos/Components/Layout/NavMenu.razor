@@ -1,0 +1,60 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">SAGF - Gastos Familiares</a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="nav flex-column">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="conceptos">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Conceptos
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="presupuestos">
+                <span class="bi bi-calendar-month-nav-menu" aria-hidden="true"></span> Presupuestos
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="gastos">
+                <span class="bi bi-wallet2-nav-menu" aria-hidden="true"></span> Gastos
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="reportes/resumen-mensual">
+                <span class="bi bi-bar-chart-fill-nav-menu" aria-hidden="true"></span> Resumen Mensual
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="reportes/detalle-concepto">
+                <span class="bi bi-list-check-nav-menu" aria-hidden="true"></span> Detalle Concepto
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="reportes/aporte-usuario">
+                <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Aporte por Usuario
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="reportes/comparativo-anual">
+                <span class="bi bi-graph-up-nav-menu" aria-hidden="true"></span> Comparativo Anual
+            </NavLink>
+        </div>
+    </nav>
+</div>
+

@@ -1,0 +1,159 @@
+@page "/gastos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject GastoService GastoService
+@inject PresupuestoService PresupuestoService
+@inject NavigationManager Nav
+
+<PageTitle>Gastos</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Gastos</h3>
+    <button class="btn btn-primary" @onclick="NuevoGasto">+ Cargar Gasto</button>
+</div>
+
+<div class="row mb-3 align-items-end">
+    <div class="col-md-3">
+        <label class="form-label">Mes</label>
+        <select class="form-select" @bind="mesSeleccionado">
+            @for (int m = 1; m <= 12; m++)
+            {
+                var mm = m;
+                <option value="@mm">@NombreMes(mm)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Año</label>
+        <select class="form-select" @bind="anioSeleccionado">
+            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary w-100" @onclick="Cargar">Filtrar</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(mensaje))
+{
+    <div class="alert alert-success">@mensaje</div>
+}
+
+@if (gastos is null)
+{
+    <p>Cargando...</p>
+}
+else if (!gastos.Any())
+{
+    <div class="alert alert-info">No hay gastos registrados para el periodo seleccionado.</div>
+}
+else
+{
+    <table class="table table-hover table-bordered table-sm">
+        <thead class="table-dark">
+            <tr>
+                <th>Fecha</th>
+                <th>Concepto</th>
+                <th>Tipo</th>
+                <th class="text-end">Importe</th>
+                <th>Usuario</th>
+                <th>Descripcion</th>
+                <th class="text-center">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var g in gastos)
+            {
+                <tr>
+                    <td>@g.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td>@g.Concepto.Nombre</td>
+                    <td>
+                        <span class="badge @(g.Concepto.Tipo == TipoConcepto.Ingreso ? "bg-success" : "bg-danger")">
+                            @g.Concepto.Tipo
+                        </span>
+                    </td>
+                    <td class="text-end">@g.Importe.ToString("C")</td>
+                    <td>@g.Usuario.NombreCompleto</td>
+                    <td>@g.Descripcion</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => Editar(g.Id)">Editar</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmarEliminar(g)">Eliminar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="table-secondary fw-bold">
+                <td colspan="3" class="text-end">Total Ingresos:</td>
+                <td class="text-end text-success">@gastos.Where(g => g.Concepto.Tipo == TipoConcepto.Ingreso).Sum(g => g.Importe).ToString("C")</td>
+                <td colspan="3"></td>
+            </tr>
+            <tr class="table-secondary fw-bold">
+                <td colspan="3" class="text-end">Total Egresos:</td>
+                <td class="text-end text-danger">@gastos.Where(g => g.Concepto.Tipo == TipoConcepto.Egreso).Sum(g => g.Importe).ToString("C")</td>
+                <td colspan="3"></td>
+            </tr>
+        </tfoot>
+    </table>
+}
+
+@if (gastoAEliminar is not null)
+{
+    <div class="modal fade show d-block" style="background:rgba(0,0,0,0.5)">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Confirmar Eliminacion</h5>
+                </div>
+                <div class="modal-body">
+                    <p>Esta seguro que desea eliminar el siguiente gasto?</p>
+                    <ul>
+                        <li><strong>Concepto:</strong> @gastoAEliminar.Concepto.Nombre</li>
+                        <li><strong>Importe:</strong> @gastoAEliminar.Importe.ToString("C")</li>
+                        <li><strong>Fecha:</strong> @gastoAEliminar.Fecha.ToString("dd/MM/yyyy")</li>
+                    </ul>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CancelarEliminar">Cancelar</button>
+                    <button class="btn btn-danger" @onclick="EjecutarEliminar">Eliminar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Gasto>? gastos;
+    private int mesSeleccionado = DateTime.Now.Month;
+    private int anioSeleccionado = DateTime.Now.Year;
+    private string mensaje = "";
+    private Gasto? gastoAEliminar;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task Cargar() =>
+        gastos = await GastoService.GetByPeriodoAsync(anioSeleccionado, mesSeleccionado);
+
+    private void NuevoGasto() => Nav.NavigateTo($"/gastos/nuevo?mes={mesSeleccionado}&anio={anioSeleccionado}");
+    private void Editar(int id) => Nav.NavigateTo($"/gastos/editar/{id}");
+
+    private void ConfirmarEliminar(Gasto gasto) => gastoAEliminar = gasto;
+    private void CancelarEliminar() => gastoAEliminar = null;
+
+    private async Task EjecutarEliminar()
+    {
+        if (gastoAEliminar is null) return;
+        await GastoService.EliminarAsync(gastoAEliminar.Id);
+        mensaje = $"Gasto de '{gastoAEliminar.Concepto.Nombre}' eliminado correctamente.";
+        gastoAEliminar = null;
+        await Cargar();
+        await Task.Delay(3000);
+        mensaje = "";
+    }
+
+    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
+        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
+}

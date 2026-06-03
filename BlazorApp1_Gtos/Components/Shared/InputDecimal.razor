@@ -1,0 +1,70 @@
+@inherits InputBase<decimal>
+
+<input type="text"
+       class="@CssClass text-end"
+       value="@_valorTexto"
+       placeholder="0,00"
+       @onchange="OnChange"
+       @onblur="OnBlur"
+       @onfocus="OnFocus" />
+
+@code {
+    private string _valorTexto = "0,00";
+
+    protected override void OnParametersSet()
+    {
+        if (!_editando)
+            _valorTexto = Value.ToString("N2");
+    }
+
+    private bool _editando = false;
+
+    private void OnFocus()
+    {
+        _editando = true;
+        _valorTexto = Value == 0 ? "" : Value.ToString("N2");
+    }
+
+    private void OnBlur(FocusEventArgs e)
+    {
+        _editando = false;
+        FormatearValor(_valorTexto);
+    }
+
+    private void OnChange(ChangeEventArgs e)
+    {
+        _valorTexto = e.Value?.ToString() ?? "";
+        FormatearValor(_valorTexto);
+    }
+
+    private void FormatearValor(string texto)
+    {
+        var limpio = texto.Replace(".", "").Replace(",", ".");
+        if (decimal.TryParse(limpio, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var resultado))
+        {
+            resultado = Math.Round(resultado, 2);
+            CurrentValue = resultado;
+            _valorTexto = resultado.ToString("N2");
+        }
+        else
+        {
+            CurrentValue = 0;
+            _valorTexto = "0,00";
+        }
+    }
+
+    protected override bool TryParseValueFromString(string? value, out decimal result, out string validationErrorMessage)
+    {
+        var limpio = (value ?? "").Replace(".", "").Replace(",", ".");
+        if (decimal.TryParse(limpio, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out result))
+        {
+            validationErrorMessage = "";
+            return true;
+        }
+        result = 0;
+        validationErrorMessage = "Importe invalido.";
+        return false;
+    }
+}

@@ -1,0 +1,296 @@
+@page "/presupuestos/nuevo"
+@page "/presupuestos/editar/{Id:int}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject PresupuestoService PresupuestoService
+@inject ConceptoService ConceptoService
+@inject NavigationManager Nav
+
+<PageTitle>@(Id > 0 ? "Editar Presupuesto" : "Nuevo Presupuesto")</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-9">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">@(Id > 0 ? $"Editar Presupuesto — {NombreMes(mesSeleccionado)} {anioSeleccionado}" : "Nuevo Presupuesto Mensual")</h5>
+            </div>
+            <div class="card-body">
+
+                @if (!string.IsNullOrEmpty(errorMsg))
+                {
+                    <div class="alert alert-danger">@errorMsg</div>
+                }
+                @if (!string.IsNullOrEmpty(successMsg))
+                {
+                    <div class="alert alert-success">@successMsg</div>
+                }
+
+                @if (Id is null or 0)
+                {
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Mes</label>
+                            <select class="form-select" @bind="mesSeleccionado">
+                                @for (int m = 1; m <= 12; m++)
+                                {
+                                    var mm = m;
+                                    <option value="@mm">@NombreMes(mm)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Año</label>
+                            <select class="form-select" @bind="anioSeleccionado">
+                                @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
+                                {
+                                    <option value="@a">@a</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button class="btn btn-outline-secondary w-100" @onclick="ArrastrarMesAnterior">
+                                Arrastrar del mes anterior
+                            </button>
+                        </div>
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label">Observacion</label>
+                    <input type="text" class="form-control" @bind="observacion" placeholder="Opcional..." />
+                </div>
+
+                <h6 class="mt-4 mb-2">Conceptos del presupuesto</h6>
+
+                @if (detalles.Any())
+                {
+                    <table class="table table-sm table-bordered">
+                        <thead class="table-secondary">
+                            <tr>
+                                <th>Concepto</th>
+                                <th>Tipo</th>
+                                <th style="width:180px">Importe Presupuestado</th>
+                                <th class="text-center" style="width:80px">Quitar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var detalle in detalles)
+                            {
+                                <tr>
+                                    <td>@detalle.Concepto?.Nombre</td>
+                                    <td>
+                                        <span class="badge @(detalle.Concepto?.Tipo == TipoConcepto.Ingreso ? "bg-success" : "bg-danger")">
+                                            @detalle.Concepto?.Tipo
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <InputDecimal class="form-control form-control-sm"
+                                                      @bind-Value="detalle.ImportePresupuestado" />
+                                    </td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => QuitarDetalle(detalle)"
+                                                disabled="@detalle.TieneGastos">
+                                            X
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-light">
+                                <td colspan="2"><strong>Total Ingresos</strong></td>
+                                <td colspan="2">
+                                    <strong class="text-success">
+                                        @(detalles.Where(d => d.Concepto?.Tipo == TipoConcepto.Ingreso).Sum(d => d.ImportePresupuestado).ToString("C"))
+                                    </strong>
+                                </td>
+                            </tr>
+                            <tr class="table-light">
+                                <td colspan="2"><strong>Total Egresos</strong></td>
+                                <td colspan="2">
+                                    <strong class="text-danger">
+                                        @(detalles.Where(d => d.Concepto?.Tipo == TipoConcepto.Egreso).Sum(d => d.ImportePresupuestado).ToString("C"))
+                                    </strong>
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label">Agregar concepto</label>
+                    <div class="input-group">
+                        <select class="form-select" @bind="conceptoAgregarId">
+                            <option value="0">-- Seleccionar concepto --</option>
+                            <option value="-1">-- TODOS --</option>
+                            @foreach (var c in conceptosDisponibles)
+                            {
+                                <option value="@c.Id">[@c.Tipo] @c.Nombre</option>
+                            }
+                        </select>
+                        <button class="btn btn-outline-primary" @onclick="AgregarConcepto">Agregar</button>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 justify-content-end mt-3">
+                    <button class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+                    <button class="btn btn-primary" @onclick="Guardar" disabled="@guardando">
+                        @(guardando ? "Guardando..." : "Guardar Presupuesto")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private int mesSeleccionado = DateTime.Now.Month;
+    private int anioSeleccionado = DateTime.Now.Year;
+    private string? observacion;
+    private string errorMsg = "";
+    private string successMsg = "";
+    private bool guardando = false;
+
+    private List<DetalleVM> detalles = [];
+    private List<Concepto> todosConceptos = [];
+    private int conceptoAgregarId = 0;
+    private int? presupuestoId;
+
+    private List<Concepto> conceptosDisponibles =>
+        todosConceptos.Where(c => !detalles.Any(d => d.ConceptoId == c.Id)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        todosConceptos = await ConceptoService.GetAllAsync(soloActivos: true);
+
+        if (Id > 0)
+        {
+            var presupuesto = await PresupuestoService.GetByIdAsync(Id!.Value);
+            if (presupuesto is not null)
+            {
+                presupuestoId = presupuesto.Id;
+                mesSeleccionado = presupuesto.Mes;
+                anioSeleccionado = presupuesto.Anio;
+                observacion = presupuesto.Observacion;
+                detalles = presupuesto.Detalles.Select(d => new DetalleVM
+                {
+                    Id = d.Id,
+                    ConceptoId = d.ConceptoId,
+                    Concepto = d.Concepto,
+                    ImportePresupuestado = d.ImportePresupuestado
+                }).ToList();
+            }
+        }
+    }
+
+    private async Task ArrastrarMesAnterior()
+    {
+        errorMsg = "";
+        var anterior = await PresupuestoService.GetMesAnteriorAsync(anioSeleccionado, mesSeleccionado);
+        if (anterior is null)
+        {
+            errorMsg = "No existe presupuesto del mes anterior para arrastrar.";
+            return;
+        }
+        detalles = anterior.Detalles.Select(d => new DetalleVM
+        {
+            Id = 0,
+            ConceptoId = d.ConceptoId,
+            Concepto = d.Concepto,
+            ImportePresupuestado = d.ImportePresupuestado
+        }).ToList();
+        successMsg = $"Se copiaron {detalles.Count} conceptos del mes anterior. Revisa los importes antes de guardar.";
+    }
+
+    private void AgregarConcepto()
+    {
+        if (conceptoAgregarId == 0) return;
+
+        if (conceptoAgregarId == -1)
+        {
+            foreach (var c in conceptosDisponibles.ToList())
+            {
+                detalles.Add(new DetalleVM
+                {
+                    ConceptoId = c.Id,
+                    Concepto = c,
+                    ImportePresupuestado = 0
+                });
+            }
+            conceptoAgregarId = 0;
+            return;
+        }
+
+        var concepto = todosConceptos.FirstOrDefault(c => c.Id == conceptoAgregarId);
+        if (concepto is null) return;
+        detalles.Add(new DetalleVM
+        {
+            ConceptoId = concepto.Id,
+            Concepto = concepto,
+            ImportePresupuestado = 0
+        });
+        conceptoAgregarId = 0;
+    }
+
+    private void QuitarDetalle(DetalleVM detalle)
+    {
+        if (!detalle.TieneGastos)
+            detalles.Remove(detalle);
+    }
+
+    private async Task Guardar()
+    {
+        errorMsg = "";
+        guardando = true;
+
+        if (Id is null or 0 && await PresupuestoService.ExistePeriodoAsync(anioSeleccionado, mesSeleccionado))
+        {
+            errorMsg = $"Ya existe un presupuesto para {NombreMes(mesSeleccionado)} {anioSeleccionado}.";
+            guardando = false;
+            return;
+        }
+
+        if (!detalles.Any())
+        {
+            errorMsg = "Debe agregar al menos un concepto al presupuesto.";
+            guardando = false;
+            return;
+        }
+
+        var detallesEntidad = detalles.Select(d => new PresupuestoMensualDetalle
+        {
+            Id = d.Id,
+            ConceptoId = d.ConceptoId,
+            ImportePresupuestado = d.ImportePresupuestado
+        }).ToList();
+
+        if (Id > 0 && presupuestoId.HasValue)
+        {
+            await PresupuestoService.ActualizarDetallesAsync(presupuestoId.Value, detallesEntidad);
+            await PresupuestoService.ActualizarObservacionAsync(presupuestoId.Value, observacion);
+        }
+        else
+        {
+            await PresupuestoService.CrearAsync(anioSeleccionado, mesSeleccionado, observacion, detallesEntidad);
+        }
+
+        Nav.NavigateTo("/presupuestos");
+    }
+
+    private void Cancelar() => Nav.NavigateTo("/presupuestos");
+
+    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
+        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
+
+    private class DetalleVM
+    {
+        public int Id { get; set; }
+        public int ConceptoId { get; set; }
+        public Concepto? Concepto { get; set; }
+        public decimal ImportePresupuestado { get; set; }
+        public bool TieneGastos { get; set; }
+    }
+}

@@ -1,0 +1,164 @@
+@page "/reportes/comparativo-anual"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject PresupuestoService PresupuestoService
+
+<PageTitle>Comparativo Anual</PageTitle>
+
+<h3 class="mb-3">Comparativo Anual</h3>
+
+<div class="row mb-3 align-items-end">
+    <div class="col-md-3">
+        <label class="form-label">Año</label>
+        <select class="form-select" @bind="anioSeleccionado">
+            @for (int a = DateTime.Now.Year - 2; a <= DateTime.Now.Year + 1; a++)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Comparativo</button>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando...</p>
+}
+else if (meses is null)
+{
+    <div class="alert alert-info">Seleccioná un año y hacé click en "Ver Comparativo".</div>
+}
+else if (!meses.Any(m => m.TieneDatos))
+{
+    <div class="alert alert-warning">No hay presupuestos cargados para el año @anioSeleccionado.</div>
+}
+else
+{
+    <!-- Tabla comparativa -->
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered text-center">
+            <thead class="table-dark">
+                <tr>
+                    <th class="text-start">Mes</th>
+                    <th>Ing. Presup.</th>
+                    <th>Ing. Real</th>
+                    <th>Egr. Presup.</th>
+                    <th>Egr. Real</th>
+                    <th>Balance Presup.</th>
+                    <th>Balance Real</th>
+                    <th>Desvío</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in meses)
+                {
+                    var desvio = m.BalanceReal - m.BalancePresupuestado;
+                    <tr class="@(!m.TieneDatos ? "text-muted" : "")">
+                        <td class="text-start fw-bold">@m.NombreMes</td>
+                        @if (!m.TieneDatos)
+                        {
+                            <td colspan="7" class="text-muted fst-italic">Sin presupuesto</td>
+                        }
+                        else
+                        {
+                            <td class="text-success">@m.IngresosPresupuestados.ToString("C")</td>
+                            <td class="@(m.IngresosReales >= m.IngresosPresupuestados ? "text-success" : "text-warning") fw-bold">
+                                @m.IngresosReales.ToString("C")
+                            </td>
+                            <td class="text-danger">@m.EgresosPresupuestados.ToString("C")</td>
+                            <td class="@(m.EgresosReales > m.EgresosPresupuestados ? "text-danger" : "text-success") fw-bold">
+                                @m.EgresosReales.ToString("C")
+                            </td>
+                            <td class="@(m.BalancePresupuestado >= 0 ? "text-success" : "text-danger")">
+                                @m.BalancePresupuestado.ToString("C")
+                            </td>
+                            <td class="@(m.BalanceReal >= 0 ? "text-success" : "text-danger") fw-bold">
+                                @m.BalanceReal.ToString("C")
+                            </td>
+                            <td class="@(desvio >= 0 ? "text-success" : "text-danger") fw-bold">
+                                @(desvio >= 0 ? "+" : "")@desvio.ToString("C")
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+            <tfoot class="table-secondary fw-bold">
+                @{
+                    var totIngPres = meses.Sum(m => m.IngresosPresupuestados);
+                    var totIngReal = meses.Sum(m => m.IngresosReales);
+                    var totEgrPres = meses.Sum(m => m.EgresosPresupuestados);
+                    var totEgrReal = meses.Sum(m => m.EgresosReales);
+                    var totBalPres = totIngPres - totEgrPres;
+                    var totBalReal = totIngReal - totEgrReal;
+                    var totDesvio  = totBalReal - totBalPres;
+                }
+                <tr>
+                    <td class="text-start">TOTAL AÑO</td>
+                    <td class="text-success">@totIngPres.ToString("C")</td>
+                    <td class="text-success">@totIngReal.ToString("C")</td>
+                    <td class="text-danger">@totEgrPres.ToString("C")</td>
+                    <td class="text-danger">@totEgrReal.ToString("C")</td>
+                    <td class="@(totBalPres >= 0 ? "text-success" : "text-danger")">@totBalPres.ToString("C")</td>
+                    <td class="@(totBalReal >= 0 ? "text-success" : "text-danger")">@totBalReal.ToString("C")</td>
+                    <td class="@(totDesvio >= 0 ? "text-success" : "text-danger")">
+                        @(totDesvio >= 0 ? "+" : "")@totDesvio.ToString("C")
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <!-- Resumen de tarjetas anual -->
+    <div class="row mt-3">
+        <div class="col-md-3">
+            <div class="card text-center border-success">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Ingresos Reales del Año</small>
+                    <strong class="text-success fs-5">@meses.Sum(m => m.IngresosReales).ToString("C")</strong>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center border-danger">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Egresos Reales del Año</small>
+                    <strong class="text-danger fs-5">@meses.Sum(m => m.EgresosReales).ToString("C")</strong>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center border-primary">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Balance Real del Año</small>
+                    @{ var balAnual = meses.Sum(m => m.BalanceReal); }
+                    <strong class="@(balAnual >= 0 ? "text-success" : "text-danger") fs-5">@balAnual.ToString("C")</strong>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center border-secondary">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Meses con presupuesto</small>
+                    <strong class="fs-5">@meses.Count(m => m.TieneDatos) / 12</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ComparativoMesDto>? meses;
+    private int anioSeleccionado = DateTime.Now.Year;
+    private bool cargando = false;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        meses = await PresupuestoService.GetComparativoAnualAsync(anioSeleccionado);
+        cargando = false;
+    }
+}

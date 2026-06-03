@@ -1,0 +1,167 @@
+@page "/reportes/aporte-usuario"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject GastoService GastoService
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Aporte por Usuario</PageTitle>
+
+<h3 class="mb-3">Aporte por Usuario</h3>
+
+<div class="row mb-3 align-items-end">
+    <div class="col-md-3">
+        <label class="form-label">Mes</label>
+        <select class="form-select" @bind="mesSeleccionado">
+            @for (int m = 1; m <= 12; m++)
+            {
+                var mm = m;
+                <option value="@mm">@NombreMes(mm)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Año</label>
+        <select class="form-select" @bind="anioSeleccionado">
+            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Aportes</button>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando...</p>
+}
+else if (aportes is null)
+{
+    <div class="alert alert-info">Seleccioná un período y hacé click en "Ver Aportes".</div>
+}
+else if (!aportes.Any())
+{
+    <div class="alert alert-warning">No hay movimientos registrados en @NombreMes(mesSeleccionado) @anioSeleccionado.</div>
+}
+else
+{
+    <!-- Gráfico -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white">📊 Ingresos vs Egresos por Usuario</div>
+        <div class="card-body">
+            <canvas id="graficoUsuarios" height="100"></canvas>
+        </div>
+    </div>
+
+    <!-- Tarjetas por usuario -->
+    @foreach (var usuario in usuarios)
+    {
+        var ingresosUsuario = aportes.Where(a => a.UsuarioNombre == usuario && a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total);
+        var egresosUsuario  = aportes.Where(a => a.UsuarioNombre == usuario && a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total);
+        var movimientos     = aportes.Where(a => a.UsuarioNombre == usuario).Sum(a => a.CantidadMovimientos);
+        var neto            = ingresosUsuario - egresosUsuario;
+
+        <div class="card mb-3 shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between">
+                <span>👤 @usuario</span>
+                <small>@movimientos movimiento(s)</small>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Ingresos registrados</small>
+                        <strong class="text-success fs-5">@ingresosUsuario.ToString("C")</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Egresos registrados</small>
+                        <strong class="text-danger fs-5">@egresosUsuario.ToString("C")</strong>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted d-block">Neto</small>
+                        <strong class="@(neto >= 0 ? "text-success" : "text-danger") fs-5">@neto.ToString("C")</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Totales generales -->
+    <div class="card border-dark mt-2">
+        <div class="card-header bg-secondary text-white fw-bold">Totales del Mes</div>
+        <div class="card-body">
+            <div class="row text-center">
+                <div class="col-md-4">
+                    <small class="text-muted d-block">Total Ingresos</small>
+                    <strong class="text-success fs-5">
+                        @aportes.Where(a => a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total).ToString("C")
+                    </strong>
+                </div>
+                <div class="col-md-4">
+                    <small class="text-muted d-block">Total Egresos</small>
+                    <strong class="text-danger fs-5">
+                        @aportes.Where(a => a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total).ToString("C")
+                    </strong>
+                </div>
+                <div class="col-md-4">
+                    @{ var balanceTotal = aportes.Where(a => a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total)
+                                       - aportes.Where(a => a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total); }
+                    <small class="text-muted d-block">Balance General</small>
+                    <strong class="@(balanceTotal >= 0 ? "text-success" : "text-danger") fs-5">
+                        @balanceTotal.ToString("C")
+                    </strong>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<AporteUsuarioDto>? aportes;
+    private List<string> usuarios = [];
+    private int mesSeleccionado = DateTime.Now.Month;
+    private int anioSeleccionado = DateTime.Now.Year;
+    private bool cargando = false;
+    private bool graficoListo = false;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (graficoListo)
+        {
+            graficoListo = false;
+            await RenderizarGrafico();
+        }
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        aportes = await GastoService.GetAportePorUsuarioAsync(anioSeleccionado, mesSeleccionado);
+        usuarios = aportes.Select(a => a.UsuarioNombre).Distinct().OrderBy(u => u).ToList();
+        cargando = false;
+        graficoListo = true;
+    }
+
+    private async Task RenderizarGrafico()
+    {
+        if (aportes is null || !aportes.Any()) return;
+
+        var labels   = usuarios.ToArray();
+        var ingresos = usuarios.Select(u => (double)aportes.Where(a => a.UsuarioNombre == u && a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total)).ToArray();
+        var egresos  = usuarios.Select(u => (double)aportes.Where(a => a.UsuarioNombre == u && a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total)).ToArray();
+
+        await JS.InvokeVoidAsync("sagfCharts.crearGraficoUsuarios", "graficoUsuarios", labels, ingresos, egresos);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await JS.InvokeVoidAsync("sagfCharts.destruir", "graficoUsuarios");
+    }
+
+    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
+        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
+}

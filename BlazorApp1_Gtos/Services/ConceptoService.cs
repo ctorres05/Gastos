@@ -1,0 +1,60 @@
+using BlazorApp1_Gtos.Models;
+using BlazorApp1_Gtos.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace BlazorApp1_Gtos.Services;
+
+public class ConceptoService
+{
+    private readonly ApplicationDbContext _db;
+
+    public ConceptoService(ApplicationDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<List<Concepto>> GetAllAsync(bool? soloActivos = null)
+    {
+        var query = _db.Conceptos.AsQueryable();
+        if (soloActivos.HasValue)
+            query = query.Where(c => c.Activo == soloActivos.Value);
+        return await query.OrderBy(c => c.Tipo).ThenBy(c => c.Nombre).ToListAsync();
+    }
+
+    public async Task<Concepto?> GetByIdAsync(int id) =>
+        await _db.Conceptos.FindAsync(id);
+
+    public async Task<bool> ExisteNombreAsync(string nombre, int? excludeId = null)
+    {
+        var query = _db.Conceptos.Where(c => c.Nombre.ToLower() == nombre.ToLower());
+        if (excludeId.HasValue)
+            query = query.Where(c => c.Id != excludeId.Value);
+        return await query.AnyAsync();
+    }
+
+    public async Task<Concepto> CreateAsync(Concepto concepto)
+    {
+        concepto.FechaAlta = DateTime.UtcNow;
+        _db.Conceptos.Add(concepto);
+        await _db.SaveChangesAsync();
+        return concepto;
+    }
+
+    public async Task UpdateAsync(Concepto concepto)
+    {
+        _db.Conceptos.Update(concepto);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task<bool> ToggleActivoAsync(int id)
+    {
+        var concepto = await _db.Conceptos.FindAsync(id);
+        if (concepto is null) return false;
+        concepto.Activo = !concepto.Activo;
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> TieneGastosAsync(int id) =>
+        await _db.Gastos.AnyAsync(g => g.ConceptoId == id);
+}

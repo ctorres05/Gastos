@@ -1,0 +1,153 @@
+@page "/reportes/detalle-concepto"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject GastoService GastoService
+@inject ConceptoService ConceptoService
+@inject PresupuestoService PresupuestoService
+
+<PageTitle>Detalle por Concepto</PageTitle>
+
+<h3 class="mb-3">Detalle por Concepto</h3>
+
+<div class="row mb-3 align-items-end">
+    <div class="col-md-2">
+        <label class="form-label">Mes</label>
+        <select class="form-select" @bind="mesSeleccionado">
+            @for (int m = 1; m <= 12; m++)
+            {
+                var mm = m;
+                <option value="@mm">@NombreMes(mm)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">Año</label>
+        <select class="form-select" @bind="anioSeleccionado">
+            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Concepto</label>
+        <select class="form-select" @bind="conceptoIdSeleccionado">
+            <option value="0">-- Seleccionar concepto --</option>
+            @foreach (var c in conceptos)
+            {
+                <option value="@c.Id">[@c.Tipo] @c.Nombre</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Detalle</button>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando...</p>
+}
+else if (gastos is null)
+{
+    <div class="alert alert-info">Seleccioná un período y concepto.</div>
+}
+else if (!gastos.Any())
+{
+    <div class="alert alert-warning">No hay gastos para el concepto seleccionado en @NombreMes(mesSeleccionado) @anioSeleccionado.</div>
+}
+else
+{
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <div class="card text-center border-primary">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Presupuestado</small>
+                    <strong class="text-primary fs-5">@presupuestado.ToString("C")</strong>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-center border-secondary">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Total Real</small>
+                    <strong class="fs-5 @(totalReal > presupuestado ? "text-danger" : "text-success")">
+                        @totalReal.ToString("C")
+                    </strong>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-center @(presupuestado - totalReal >= 0 ? "border-success" : "border-danger")">
+                <div class="card-body py-2">
+                    <small class="text-muted d-block">Diferencia</small>
+                    <strong class="fs-5 @(presupuestado - totalReal >= 0 ? "text-success" : "text-danger")">
+                        @((presupuestado - totalReal).ToString("C"))
+                    </strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-sm table-bordered table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>Fecha</th>
+                <th>Usuario</th>
+                <th>Descripción</th>
+                <th class="text-end">Importe</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var g in gastos)
+            {
+                <tr>
+                    <td>@g.Fecha.ToString("dd/MM/yyyy")</td>
+                    <td>@g.Usuario.NombreCompleto</td>
+                    <td>@(string.IsNullOrEmpty(g.Descripcion) ? "-" : g.Descripcion)</td>
+                    <td class="text-end">@g.Importe.ToString("C")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot class="table-secondary fw-bold">
+            <tr>
+                <td colspan="3" class="text-end">Total:</td>
+                <td class="text-end">@totalReal.ToString("C")</td>
+            </tr>
+        </tfoot>
+    </table>
+}
+
+@code {
+    private List<Concepto> conceptos = [];
+    private List<Gasto>? gastos;
+    private int mesSeleccionado = DateTime.Now.Month;
+    private int anioSeleccionado = DateTime.Now.Year;
+    private int conceptoIdSeleccionado = 0;
+    private decimal presupuestado = 0;
+    private decimal totalReal = 0;
+    private bool cargando = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        conceptos = await ConceptoService.GetAllAsync(soloActivos: false);
+    }
+
+    private async Task Cargar()
+    {
+        if (conceptoIdSeleccionado == 0) return;
+
+        cargando = true;
+        gastos = await GastoService.GetByPeriodoYConceptoAsync(anioSeleccionado, mesSeleccionado, conceptoIdSeleccionado);
+        totalReal = gastos.Sum(g => g.Importe);
+
+        var presupuesto = await PresupuestoService.GetByPeriodoAsync(anioSeleccionado, mesSeleccionado);
+        presupuestado = presupuesto?.Detalles
+            .FirstOrDefault(d => d.ConceptoId == conceptoIdSeleccionado)?.ImportePresupuestado ?? 0;
+
+        cargando = false;
+    }
+
+    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
+        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
+}

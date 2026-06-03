@@ -1,0 +1,130 @@
+@page "/conceptos/nuevo"
+@page "/conceptos/editar/{Id:int}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject ConceptoService ConceptoService
+@inject NavigationManager Nav
+
+<PageTitle>@(Id.HasValue ? "Editar Concepto" : "Nuevo Concepto")</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">@(Id.HasValue ? "Editar Concepto" : "Nuevo Concepto")</h5>
+            </div>
+            <div class="card-body">
+
+                @if (!string.IsNullOrEmpty(errorMsg))
+                {
+                    <div class="alert alert-danger">@errorMsg</div>
+                }
+
+                <EditForm Model="modelo" OnValidSubmit="Guardar">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="mb-3">
+                        <label class="form-label">Nombre <span class="text-danger">*</span></label>
+                        <InputText class="form-control" @bind-Value="modelo.Nombre" placeholder="Ej: Supermercado" />
+                        <ValidationMessage For="() => modelo.Nombre" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Tipo <span class="text-danger">*</span></label>
+                        <InputSelect class="form-select" @bind-Value="modelo.Tipo">
+                            <option value="@TipoConcepto.Egreso">Egreso (resta al presupuesto)</option>
+                            <option value="@TipoConcepto.Ingreso">Ingreso (suma al presupuesto)</option>
+                        </InputSelect>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Descripcion</label>
+                        <InputTextArea class="form-control" @bind-Value="modelo.Descripcion" rows="3"
+                                       placeholder="Descripcion opcional..." />
+                    </div>
+
+                    <div class="d-flex gap-2 justify-content-end">
+                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@guardando">
+                            @(guardando ? "Guardando..." : "Guardar")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private ConceptoFormModel modelo = new();
+    private string errorMsg = "";
+    private bool guardando = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id.HasValue)
+        {
+            var concepto = await ConceptoService.GetByIdAsync(Id.Value);
+            if (concepto is not null)
+            {
+                modelo.Nombre = concepto.Nombre;
+                modelo.Tipo = concepto.Tipo;
+                modelo.Descripcion = concepto.Descripcion;
+            }
+        }
+    }
+
+    private async Task Guardar()
+    {
+        errorMsg = "";
+        guardando = true;
+
+        if (await ConceptoService.ExisteNombreAsync(modelo.Nombre, Id))
+        {
+            errorMsg = "Ya existe un concepto con ese nombre.";
+            guardando = false;
+            return;
+        }
+
+        if (Id.HasValue)
+        {
+            var concepto = await ConceptoService.GetByIdAsync(Id.Value);
+            if (concepto is not null)
+            {
+                concepto.Nombre = modelo.Nombre;
+                concepto.Tipo = modelo.Tipo;
+                concepto.Descripcion = modelo.Descripcion;
+                await ConceptoService.UpdateAsync(concepto);
+            }
+        }
+        else
+        {
+            var nuevo = new Concepto
+            {
+                Nombre = modelo.Nombre,
+                Tipo = modelo.Tipo,
+                Descripcion = modelo.Descripcion
+            };
+            await ConceptoService.CreateAsync(nuevo);
+        }
+
+        Nav.NavigateTo("/conceptos");
+    }
+
+    private void Cancelar() => Nav.NavigateTo("/conceptos");
+
+    private class ConceptoFormModel
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "El nombre es requerido.")]
+        [System.ComponentModel.DataAnnotations.StringLength(150, ErrorMessage = "Maximo 150 caracteres.")]
+        public string Nombre { get; set; } = string.Empty;
+
+        public TipoConcepto Tipo { get; set; } = TipoConcepto.Egreso;
+
+        [System.ComponentModel.DataAnnotations.StringLength(500)]
+        public string? Descripcion { get; set; }
+    }
+}

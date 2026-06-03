@@ -1,0 +1,62 @@
+@page "/presupuestos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject PresupuestoService PresupuestoService
+@inject NavigationManager Nav
+
+<PageTitle>Presupuestos Mensuales</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Presupuestos Mensuales</h3>
+    <button class="btn btn-primary" @onclick="NuevoPresupuesto">+ Nuevo Presupuesto</button>
+</div>
+
+@if (presupuestos is null)
+{
+    <p>Cargando...</p>
+}
+else if (!presupuestos.Any())
+{
+    <div class="alert alert-info">No hay presupuestos creados aun.</div>
+}
+else
+{
+    <table class="table table-hover table-bordered">
+        <thead class="table-dark">
+            <tr>
+                <th>Periodo</th>
+                <th>Observacion</th>
+                <th>Fecha Creacion</th>
+                <th class="text-center">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in presupuestos)
+            {
+                <tr>
+                    <td><strong>@NombreMes(p.Mes) @p.Anio</strong></td>
+                    <td>@p.Observacion</td>
+                    <td>@p.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => Editar(p.Id)">
+                            Ver / Editar
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<PresupuestoMensual>? presupuestos;
+
+    protected override async Task OnInitializedAsync() =>
+        presupuestos = await PresupuestoService.GetAllAsync();
+
+    private void NuevoPresupuesto() => Nav.NavigateTo("/presupuestos/nuevo");
+    private void Editar(int id) => Nav.NavigateTo($"/presupuestos/editar/{id}");
+
+    private static string NombreMes(int mes) => new DateTime(2000, mes, 1).ToString("MMMM",
+        new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
+}

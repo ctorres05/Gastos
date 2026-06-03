@@ -1,0 +1,115 @@
+@page "/registro"
+@layout EmptyLayout
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@rendermode InteractiveServer
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Nav
+@inject IConfiguration Config
+@using Microsoft.AspNetCore.Identity
+
+<PageTitle>Registro — SAGF</PageTitle>
+
+<div class="vh-100 d-flex align-items-center justify-content-center bg-light">
+    <div class="card shadow-sm" style="width: 100%; max-width: 420px;">
+        <div class="card-header bg-dark text-white text-center py-4">
+            <h4 class="mb-0">💰 SAGF</h4>
+            <small>Crear cuenta nueva</small>
+        </div>
+        <div class="card-body p-4">
+
+            @if (errores.Any())
+            {
+                <div class="alert alert-danger">
+                    <ul class="mb-0">
+                        @foreach (var e in errores)
+                        {
+                            <li>@e</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <div class="mb-3">
+                <label class="form-label">Nombre completo <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" @bind="nombreCompleto" maxlength="100" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Email <span class="text-danger">*</span></label>
+                <input type="email" class="form-control" @bind="email" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Contraseña <span class="text-danger">*</span></label>
+                <input type="password" class="form-control" @bind="password" />
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Confirmar contraseña <span class="text-danger">*</span></label>
+                <input type="password" class="form-control" @bind="confirmPassword" />
+            </div>
+
+            <div class="d-grid mb-3">
+                <button class="btn btn-primary" @onclick="Registrar" disabled="@registrando">
+                    @(registrando ? "Registrando..." : "Crear cuenta")
+                </button>
+            </div>
+
+            <div class="text-center">
+                <small><a href="/login">Ya tengo cuenta</a></small>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private string nombreCompleto = "";
+    private string email = "";
+    private string password = "";
+    private string confirmPassword = "";
+    private List<string> errores = [];
+    private bool registrando = false;
+
+    private async Task Registrar()
+    {
+        errores = [];
+
+        if (string.IsNullOrWhiteSpace(nombreCompleto))
+            errores.Add("El nombre completo es obligatorio.");
+        if (string.IsNullOrWhiteSpace(email))
+            errores.Add("El email es obligatorio.");
+        if (string.IsNullOrWhiteSpace(password))
+            errores.Add("La contraseña es obligatoria.");
+        if (password != confirmPassword)
+            errores.Add("Las contraseñas no coinciden.");
+
+        // Validar email autorizado
+        var autorizados = Config.GetSection("EmailsAutorizados").Get<List<string>>() ?? [];
+        if (autorizados.Count > 0 && !autorizados.Any(e => e.Equals(email, StringComparison.OrdinalIgnoreCase)))
+            errores.Add("Este email no está autorizado para registrarse en la aplicación.");
+
+        if (errores.Any()) return;
+
+        registrando = true;
+
+        var user = new ApplicationUser
+        {
+            UserName = email,
+            Email = email,
+            NombreCompleto = nombreCompleto,
+            Activo = true
+        };
+
+        var result = await UserManager.CreateAsync(user, password);
+
+        if (result.Succeeded)
+        {
+            // No se puede llamar SignInAsync desde Blazor Server (cookies ya enviadas)
+            // Redirigir al controlador que hace el login
+            Nav.NavigateTo($"/auth/login-directo?email={Uri.EscapeDataString(email)}&password={Uri.EscapeDataString(password)}", forceLoad: true);
+        }
+        else
+        {
+            errores = result.Errors.Select(e => e.Description).ToList();
+            registrando = false;
+        }
+    }
+}
