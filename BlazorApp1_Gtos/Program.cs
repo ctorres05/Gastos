@@ -1,14 +1,31 @@
 using BlazorApp1_Gtos.Components;
 using BlazorApp1_Gtos.Data;
 using BlazorApp1_Gtos.Models;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
+// Neon almacena las columnas de fecha como timestamp sin zona horaria.
+// Npgsql 9 exige Kind=UTC para timestamptz y rechaza Kind=Unspecified al
+// persistir (DbUpdateException al editar Presupuesto Personal y similares).
+// Habilitar el comportamiento legacy elimina esa validacion de Kind.
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Entity Framework Core con SQLite
+// Forward headers from reverse proxy (Fly.io terminates HTTPS at edge)
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Entity Framework Core — PostgreSQL (Neon)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Host=localhost;Database=sagf;Username=postgres;Password=postgres;SSL Mode=Disable;";
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(connectionString));
 
 // ASP.NET Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -25,6 +42,10 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/login";
 });
 
+builder.Services.AddDataProtection()
+    .SetApplicationName("SAGF")
+    .PersistKeysToFileSystem(new DirectoryInfo("/tmp/DataProtectionKeys"));
+
 // Google OAuth — solo se registra si las credenciales estan configuradas
 var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
 var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
@@ -40,9 +61,14 @@ if (!string.IsNullOrEmpty(googleClientId) && !string.IsNullOrEmpty(googleClientS
 }
 
 // Servicios de la aplicacion
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<BlazorApp1_Gtos.Services.ConceptoService>();
+builder.Services.AddScoped<BlazorApp1_Gtos.Services.RubroService>();
 builder.Services.AddScoped<BlazorApp1_Gtos.Services.PresupuestoService>();
 builder.Services.AddScoped<BlazorApp1_Gtos.Services.GastoService>();
+builder.Services.AddScoped<BlazorApp1_Gtos.Services.UsuarioService>();
+builder.Services.AddScoped<BlazorApp1_Gtos.Services.PresupuestoPersonalService>();
+builder.Services.AddScoped<BlazorApp1_Gtos.Services.SeguimientoGastoService>();
 
 // Blazor
 builder.Services.AddRazorComponents()
@@ -53,11 +79,47 @@ builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
 
-// Aplicar migraciones automaticamente al iniciar
+// Crear la base de datos automaticamente al iniciar
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    db.Database.Migrate();
+    db.Database.EnsureCreated();
+
+    // En PostgreSQL, al migrar datos con IDs explicitos (SQLite -> Neon) las
+    // secuencias de identidad quedan desalineadas y el primer INSERT falla con
+    // "duplicate key". Reparar secuencias en cada arranque (operacion idempotente).
+    if (db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+    {
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                DO $$
+                DECLARE
+                    r RECORD;
+                    maxid BIGINT;
+                BEGIN
+                    FOR r IN
+                        SELECT c.table_name
+                        FROM information_schema.columns c
+                        WHERE c.table_schema = 'public'
+                          AND c.column_name = 'Id'
+                          AND c.is_identity = 'YES'
+                    LOOP
+                        EXECUTE format('SELECT MAX("Id") FROM %I', r.table_name) INTO maxid;
+                        IF maxid IS NOT NULL THEN
+                            EXECUTE format(
+                                'SELECT setval(pg_get_serial_sequence(''public.%I'', ''Id''), %s)',
+                                r.table_name, maxid);
+                        END IF;
+                    END LOOP;
+                END $$;
+                """);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Startup] No se pudieron reparar las secuencias: {ex.Message}");
+        }
+    }
 }
 
 if (!app.Environment.IsDevelopment())
@@ -66,6 +128,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseForwardedHeaders();
+app.UseWebSockets();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();

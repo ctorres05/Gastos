@@ -30,7 +30,7 @@
                     <div class="row mb-3">
                         <div class="col-md-3">
                             <label class="form-label">Mes</label>
-                            <select class="form-select" @bind="mesSeleccionado">
+                            <select class="form-select" @bind="mesSeleccionado" @bind:after="VerificarDuplicado">
                                 @for (int m = 1; m <= 12; m++)
                                 {
                                     var mm = m;
@@ -40,7 +40,7 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Año</label>
-                            <select class="form-select" @bind="anioSeleccionado">
+                            <select class="form-select" @bind="anioSeleccionado" @bind:after="VerificarDuplicado">
                                 @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
                                 {
                                     <option value="@a">@a</option>
@@ -52,6 +52,13 @@
                                 Arrastrar del mes anterior
                             </button>
                         </div>
+                    </div>
+                }
+
+                @if (periodoYaExiste)
+                {
+                    <div class="alert alert-warning py-2">
+                        ⚠️ Ya existe un presupuesto para <strong>@NombreMes(mesSeleccionado) @anioSeleccionado</strong>. Para modificarlo usá la opción Editar desde el listado.
                     </div>
                 }
 
@@ -135,7 +142,7 @@
 
                 <div class="d-flex gap-2 justify-content-end mt-3">
                     <button class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
-                    <button class="btn btn-primary" @onclick="Guardar" disabled="@guardando">
+                    <button class="btn btn-primary" @onclick="Guardar" disabled="@(guardando || periodoYaExiste)">
                         @(guardando ? "Guardando..." : "Guardar Presupuesto")
                     </button>
                 </div>
@@ -153,6 +160,7 @@
     private string errorMsg = "";
     private string successMsg = "";
     private bool guardando = false;
+    private bool periodoYaExiste = false;
 
     private List<DetalleVM> detalles = [];
     private List<Concepto> todosConceptos = [];
@@ -165,6 +173,9 @@
     protected override async Task OnInitializedAsync()
     {
         todosConceptos = await ConceptoService.GetAllAsync(soloActivos: true);
+
+        if (Id is null or 0)
+            await VerificarDuplicado();
 
         if (Id > 0)
         {
@@ -184,6 +195,12 @@
                 }).ToList();
             }
         }
+    }
+
+    private async Task VerificarDuplicado()
+    {
+        if (Id is null or 0)
+            periodoYaExiste = await PresupuestoService.ExistePeriodoAsync(anioSeleccionado, mesSeleccionado);
     }
 
     private async Task ArrastrarMesAnterior()
@@ -246,38 +263,62 @@
         errorMsg = "";
         guardando = true;
 
-        if (Id is null or 0 && await PresupuestoService.ExistePeriodoAsync(anioSeleccionado, mesSeleccionado))
+        try
         {
-            errorMsg = $"Ya existe un presupuesto para {NombreMes(mesSeleccionado)} {anioSeleccionado}.";
+            if (Id is null or 0 && await PresupuestoService.ExistePeriodoAsync(anioSeleccionado, mesSeleccionado))
+            {
+                errorMsg = $"Ya existe un presupuesto para {NombreMes(mesSeleccionado)} {anioSeleccionado}.";
+                return;
+            }
+
+            if (!detalles.Any())
+            {
+                errorMsg = "Debe agregar al menos un concepto al presupuesto.";
+                return;
+            }
+
+            var detallesEntidad = detalles.Select(d => new PresupuestoMensualDetalle
+            {
+                Id = d.Id,
+                ConceptoId = d.ConceptoId,
+                ImportePresupuestado = d.ImportePresupuestado
+            }).ToList();
+
+            if (Id > 0 && presupuestoId.HasValue)
+            {
+                await PresupuestoService.ActualizarDetallesAsync(presupuestoId.Value, detallesEntidad);
+                await PresupuestoService.ActualizarObservacionAsync(presupuestoId.Value, observacion);
+            }
+            else
+            {
+                await PresupuestoService.CrearAsync(anioSeleccionado, mesSeleccionado, observacion, detallesEntidad);
+            }
+
+            Nav.NavigateTo("/presupuestos");
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"Error al guardar: {DetalleError(ex)}";
+            Console.Error.WriteLine($"[PresupuestoForm.Guardar] {ex}");
+        }
+        finally
+        {
             guardando = false;
-            return;
         }
+    }
 
-        if (!detalles.Any())
+    private static string DetalleError(Exception ex)
+    {
+        var actual = ex;
+        var mensajes = new List<string>();
+        while (actual is not null)
         {
-            errorMsg = "Debe agregar al menos un concepto al presupuesto.";
-            guardando = false;
-            return;
+            var msg = actual.Message;
+            if (!mensajes.Contains(msg))
+                mensajes.Add(msg);
+            actual = actual.InnerException;
         }
-
-        var detallesEntidad = detalles.Select(d => new PresupuestoMensualDetalle
-        {
-            Id = d.Id,
-            ConceptoId = d.ConceptoId,
-            ImportePresupuestado = d.ImportePresupuestado
-        }).ToList();
-
-        if (Id > 0 && presupuestoId.HasValue)
-        {
-            await PresupuestoService.ActualizarDetallesAsync(presupuestoId.Value, detallesEntidad);
-            await PresupuestoService.ActualizarObservacionAsync(presupuestoId.Value, observacion);
-        }
-        else
-        {
-            await PresupuestoService.CrearAsync(anioSeleccionado, mesSeleccionado, observacion, detallesEntidad);
-        }
-
-        Nav.NavigateTo("/presupuestos");
+        return string.Join(" | ", mensajes);
     }
 
     private void Cancelar() => Nav.NavigateTo("/presupuestos");

@@ -1,0 +1,21 @@
+# Archivos que NO se suben a Cloud Build (deploy desde fuente).
+# OJO: wwwroot/lib/ NO se excluye aqui (el .gitignore lo ignora pero la app lo necesita).
+.gcloudignore
+.git
+.gitignore
+.gitattributes
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.bat
+sagf.db
+*.db-shm
+*.db-wal
+docs/
+Documentacion/
+README.md
+*.txt
+__pycache__/
+*.py

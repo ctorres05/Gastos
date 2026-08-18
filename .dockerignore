@@ -1,0 +1,14 @@
+bin/
+obj/
+.git/
+.gitignore
+.vs/
+.vscode/
+sagf.db
+*.user
+*.bat
+docs/
+Documentacion/
+README.md
+*.txt
+.gitattributes

@@ -38,6 +38,10 @@ packages/
 *.db-shm
 *.db-wal
 
+# Python
+__pycache__/
+*.pyc
+
 # Secrets y configuracion local
 appsettings.Development.json
 secrets.json

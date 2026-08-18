@@ -1,0 +1,18 @@
+app = 'blazorapp1-gtos'
+primary_region = 'gru'
+
+[build]
+  dockerfile = "BlazorApp1_Gtos/Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ['app']
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '256mb'
+  count = 1

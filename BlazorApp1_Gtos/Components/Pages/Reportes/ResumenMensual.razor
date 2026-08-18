@@ -32,6 +32,14 @@
     <div class="col-md-3">
         <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Resumen</button>
     </div>
+    <div class="col-md-3 d-flex align-items-end">
+        <div class="btn-group w-100" role="group">
+            <button type="button" class="btn @(!verPorRubro ? "btn-dark" : "btn-outline-secondary")"
+                    @onclick="() => verPorRubro = false">Por Concepto</button>
+            <button type="button" class="btn @(verPorRubro ? "btn-dark" : "btn-outline-secondary")"
+                    @onclick="() => verPorRubro = true">Por Rubro</button>
+        </div>
+    </div>
 </div>
 
 @if (cargando)
@@ -48,8 +56,10 @@ else if (!resumen.Any())
 }
 else
 {
+    @if (!verPorRubro)
+    {
     <!-- Ingresos -->
-    @if (resumen.Any(r => r.Tipo == TipoConcepto.Ingreso))
+    @if (resumen.Any(r => r.Tipo == TipoConcepto.Ingreso && r.Gastado != 0))
     {
         <h5 class="mt-3 text-success">💰 Ingresos</h5>
         <table class="table table-sm table-bordered table-hover">
@@ -63,7 +73,7 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var r in resumen.Where(r => r.Tipo == TipoConcepto.Ingreso))
+                @foreach (var r in resumen.Where(r => r.Tipo == TipoConcepto.Ingreso && r.Gastado != 0))
                 {
                     <tr>
                         <td>@r.ConceptoNombre</td>
@@ -81,9 +91,9 @@ else
             <tfoot class="table-success fw-bold">
                 <tr>
                     <td>TOTAL INGRESOS</td>
-                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Ingreso).Sum(r => r.Presupuestado).ToString("C")</td>
-                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Ingreso).Sum(r => r.Gastado).ToString("C")</td>
-                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Ingreso).Sum(r => r.Diferencia).ToString("C")</td>
+                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Ingreso && r.Gastado != 0).Sum(r => r.Presupuestado).ToString("C")</td>
+                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Ingreso && r.Gastado != 0).Sum(r => r.Gastado).ToString("C")</td>
+                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Ingreso && r.Gastado != 0).Sum(r => r.Diferencia).ToString("C")</td>
                     <td></td>
                 </tr>
             </tfoot>
@@ -91,7 +101,7 @@ else
     }
 
     <!-- Egresos -->
-    @if (resumen.Any(r => r.Tipo == TipoConcepto.Egreso))
+    @if (resumen.Any(r => r.Tipo == TipoConcepto.Egreso && r.Gastado != 0))
     {
         <h5 class="mt-4 text-danger">💸 Egresos</h5>
         <table class="table table-sm table-bordered table-hover">
@@ -105,7 +115,7 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var r in resumen.Where(r => r.Tipo == TipoConcepto.Egreso))
+                @foreach (var r in resumen.Where(r => r.Tipo == TipoConcepto.Egreso && r.Gastado != 0))
                 {
                     <tr>
                         <td>@r.ConceptoNombre</td>
@@ -123,10 +133,80 @@ else
             <tfoot class="table-danger fw-bold">
                 <tr>
                     <td>TOTAL EGRESOS</td>
-                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Presupuestado).ToString("C")</td>
-                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Gastado).ToString("C")</td>
-                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Diferencia).ToString("C")</td>
+                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Egreso && r.Gastado != 0).Sum(r => r.Presupuestado).ToString("C")</td>
+                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Egreso && r.Gastado != 0).Sum(r => r.Gastado).ToString("C")</td>
+                    <td class="text-end">@resumen.Where(r => r.Tipo == TipoConcepto.Egreso && r.Gastado != 0).Sum(r => r.Diferencia).ToString("C")</td>
                     <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    }
+    }
+    else
+    {
+        <!-- Por rubro -->
+        <table class="table table-sm table-bordered table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>Rubro</th>
+                    <th class="text-end">Egr. Presup.</th>
+                    <th class="text-end">Egresos Real</th>
+                    <th class="text-end">Ingresos Real</th>
+                    <th class="text-end">Balance Real</th>
+                    <th class="text-center" style="width:160px">Ejecución</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var rb in resumenRubro!)
+                {
+                    var pctRubro = rb.EgresosPresupuestados == 0 ? 0m
+                        : Math.Round(rb.EgresosReales / rb.EgresosPresupuestados * 100, 1);
+                    <tr>
+                        <td class="fw-bold">
+                            @if (rb.RubroId.HasValue)
+                            {
+                                <a href="/reportes/detalle-concepto?rubroId=@rb.RubroId&mes=@mesSeleccionado&anio=@anioSeleccionado"
+                                   class="text-decoration-none">@rb.RubroNombre</a>
+                            }
+                            else
+                            {
+                                @rb.RubroNombre
+                            }
+                        </td>
+                        <td class="text-end">@rb.EgresosPresupuestados.ToString("C")</td>
+                        <td class="text-end text-danger">@rb.EgresosReales.ToString("C")</td>
+                        <td class="text-end text-success">@rb.IngresosReales.ToString("C")</td>
+                        <td class="text-end fw-bold @(rb.BalanceReal >= 0 ? "text-success" : "text-danger")">
+                            @rb.BalanceReal.ToString("C")
+                        </td>
+                        <td>
+                            @if (rb.EgresosPresupuestados > 0)
+                            {
+                                @BarraProgreso(pctRubro, TipoConcepto.Egreso)
+                            }
+                            else
+                            {
+                                <span class="text-muted small">Sin presup.</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot class="table-secondary fw-bold">
+                @{
+                    var totBalRubro   = resumenRubro!.Sum(rb => rb.BalanceReal);
+                    var totEgrPres    = resumenRubro!.Sum(rb => rb.EgresosPresupuestados);
+                    var totEgrReal    = resumenRubro!.Sum(rb => rb.EgresosReales);
+                    var totIngReal    = resumenRubro!.Sum(rb => rb.IngresosReales);
+                    var pctTotal      = totEgrPres == 0 ? 0m : Math.Round(totEgrReal / totEgrPres * 100, 1);
+                }
+                <tr>
+                    <td>TOTAL</td>
+                    <td class="text-end">@totEgrPres.ToString("C")</td>
+                    <td class="text-end text-danger">@totEgrReal.ToString("C")</td>
+                    <td class="text-end text-success">@totIngReal.ToString("C")</td>
+                    <td class="text-end @(totBalRubro >= 0 ? "text-success" : "text-danger")">@totBalRubro.ToString("C")</td>
+                    <td>@BarraProgreso(pctTotal, TipoConcepto.Egreso)</td>
                 </tr>
             </tfoot>
         </table>
@@ -165,9 +245,11 @@ else
 
 @code {
     private List<ResumenConceptoDto>? resumen;
+    private List<ResumenRubroDto>? resumenRubro;
     private int mesSeleccionado = DateTime.Now.Month;
     private int anioSeleccionado = DateTime.Now.Year;
     private bool cargando = false;
+    private bool verPorRubro = false;
 
     protected override async Task OnInitializedAsync() => await Cargar();
 
@@ -175,6 +257,7 @@ else
     {
         cargando = true;
         resumen = await PresupuestoService.GetResumenMensualAsync(anioSeleccionado, mesSeleccionado);
+        resumenRubro = await PresupuestoService.GetResumenPorRubroAsync(anioSeleccionado, mesSeleccionado);
         cargando = false;
     }
 

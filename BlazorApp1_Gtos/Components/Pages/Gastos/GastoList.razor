@@ -3,6 +3,7 @@
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @inject GastoService GastoService
 @inject PresupuestoService PresupuestoService
+@inject UsuarioService UsuarioService
 @inject NavigationManager Nav
 
 <PageTitle>Gastos</PageTitle>
@@ -33,6 +34,17 @@
         </select>
     </div>
     <div class="col-md-3">
+        <label class="form-label">Usuario</label>
+        <select class="form-select" @bind="filtroUsuarioId">
+            <option value="">Todos los usuarios</option>
+            @foreach (var u in usuarios)
+            {
+                <option value="@u.Id">@u.NombreCompleto</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label d-none d-md-block">&nbsp;</label>
         <button class="btn btn-secondary w-100" @onclick="Cargar">Filtrar</button>
     </div>
 </div>
@@ -46,7 +58,7 @@
 {
     <p>Cargando...</p>
 }
-else if (!gastos.Any())
+else if (!gastosFiltrados!.Any())
 {
     <div class="alert alert-info">No hay gastos registrados para el periodo seleccionado.</div>
 }
@@ -65,7 +77,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var g in gastos)
+            @foreach (var g in gastosFiltrados!)
             {
                 <tr>
                     <td>@g.Fecha.ToString("dd/MM/yyyy")</td>
@@ -88,12 +100,12 @@ else
         <tfoot>
             <tr class="table-secondary fw-bold">
                 <td colspan="3" class="text-end">Total Ingresos:</td>
-                <td class="text-end text-success">@gastos.Where(g => g.Concepto.Tipo == TipoConcepto.Ingreso).Sum(g => g.Importe).ToString("C")</td>
+                <td class="text-end text-success">@gastosFiltrados!.Where(g => g.Concepto.Tipo == TipoConcepto.Ingreso).Sum(g => g.Importe).ToString("C")</td>
                 <td colspan="3"></td>
             </tr>
             <tr class="table-secondary fw-bold">
                 <td colspan="3" class="text-end">Total Egresos:</td>
-                <td class="text-end text-danger">@gastos.Where(g => g.Concepto.Tipo == TipoConcepto.Egreso).Sum(g => g.Importe).ToString("C")</td>
+                <td class="text-end text-danger">@gastosFiltrados!.Where(g => g.Concepto.Tipo == TipoConcepto.Egreso).Sum(g => g.Importe).ToString("C")</td>
                 <td colspan="3"></td>
             </tr>
         </tfoot>
@@ -127,12 +139,22 @@ else
 
 @code {
     private List<Gasto>? gastos;
+    private List<Gasto>? gastosFiltrados => string.IsNullOrEmpty(filtroUsuarioId)
+        ? gastos
+        : gastos?.Where(g => g.UsuarioId == filtroUsuarioId).ToList();
+
+    private List<ApplicationUser> usuarios = [];
+    private string filtroUsuarioId = "";
     private int mesSeleccionado = DateTime.Now.Month;
     private int anioSeleccionado = DateTime.Now.Year;
     private string mensaje = "";
     private Gasto? gastoAEliminar;
 
-    protected override async Task OnInitializedAsync() => await Cargar();
+    protected override async Task OnInitializedAsync()
+    {
+        usuarios = await UsuarioService.GetAllAsync();
+        await Cargar();
+    }
 
     private async Task Cargar() =>
         gastos = await GastoService.GetByPeriodoAsync(anioSeleccionado, mesSeleccionado);

@@ -67,7 +67,41 @@
 
 ---
 
+## Modulo: Gestion de Rubros (CU-13 / CU-14)
+
+| ID     | Descripcion                                              | Entrada                                          | Resultado Esperado                                              |
+|--------|----------------------------------------------------------|--------------------------------------------------|-----------------------------------------------------------------|
+| TP-050 | Crear rubro correctamente                                | Nombre: "Servicios Fijos", Descripcion opcional  | Rubro guardado y visible en el listado                          |
+| TP-051 | Crear rubro con nombre duplicado                         | Nombre: "Servicios Fijos" (ya existe)             | Error: "Ya existe un rubro con ese nombre"                     |
+| TP-052 | Crear rubro sin nombre                                   | Nombre vacio                                     | Error de validacion: campo requerido                            |
+| TP-053 | Editar nombre de rubro existente                         | Cambio de nombre a "Gastos Fijos"                | Rubro actualizado en listado y en reportes                      |
+| TP-054 | Desactivar rubro activo                                  | Rubro activo con conceptos asignados             | Rubro desactivado; no aparece en reportes pero asignaciones se conservan |
+| TP-055 | Activar rubro inactivo                                   | Rubro inactivo                                   | Rubro vuelve a aparecer en el reporte por rubro                 |
+| TP-056 | Agregar concepto a rubro                                 | Concepto no asignado al rubro                    | Concepto marcado como "Asignado"; boton cambia a "Quitar"      |
+| TP-057 | Quitar concepto de rubro                                 | Concepto asignado al rubro                       | Concepto queda sin asignacion; boton cambia a "Agregar"        |
+| TP-058 | Concepto asignado a multiples rubros                     | Mismo concepto asignado a Rubro A y Rubro B      | El concepto aparece en los totales de ambos rubros en el reporte |
+
+---
+
+## Modulo: Reporte Resumen por Rubro (CU-15)
+
+| ID     | Descripcion                                              | Entrada                                          | Resultado Esperado                                              |
+|--------|----------------------------------------------------------|--------------------------------------------------|-----------------------------------------------------------------|
+| TP-060 | Reporte por rubro con rubros configurados                | Mes con gastos y conceptos asignados a rubros    | Tabla con totales agrupados por rubro                           |
+| TP-061 | Reporte por rubro con conceptos sin rubro                | Conceptos activos sin asignar a ningun rubro     | Fila "SIN RUBRO" con sus totales                               |
+| TP-062 | Drill-down desde rubro al detalle de concepto            | Click en nombre de rubro en el reporte           | Navega a Detalle por Concepto con rubro, mes y anio pre-seleccionados |
+| TP-063 | Filtro de concepto por rubro en Detalle por Concepto     | Seleccion de rubro en el selector de Detalle     | El dropdown de conceptos muestra solo los asignados a ese rubro |
+| TP-064 | Reporte por rubro sin presupuesto en el periodo          | Mes sin presupuesto creado                       | Mensaje: "No hay presupuesto cargado para [mes] [anio]"        |
+
+---
+
 ## Criterios de Aceptacion Generales
+
+- Todas las pantallas deben ser responsivas y funcionales en Chrome, Edge y Firefox.
+- Los totales en reportes deben coincidir exactamente con la suma de los gastos registrados.
+- Un gasto con fecha de mes anterior debe aparecer en el reporte de ese mes, no del mes de carga.
+- Los campos requeridos deben mostrar mensajes de validacion claros antes de guardar.
+- La autenticacion con Google debe completarse en menos de 5 segundos en condiciones normales.
 
 - Todas las pantallas deben ser responsivas y funcionales en Chrome, Edge y Firefox.
 - Los totales en reportes deben coincidir exactamente con la suma de los gastos registrados.
@@ -82,3 +116,4 @@
 | Version | Fecha      | Estado           |
 |---------|------------|------------------|
 | 1.0     | 2025-07-14 | Borrador inicial  |
+| 1.1     | 2026-06-04 | TP-050 a TP-064 incorporados para Rubros y Reporte por Rubro |

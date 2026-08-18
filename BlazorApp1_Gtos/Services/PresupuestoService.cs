@@ -175,4 +175,61 @@ public class PresupuestoService
 
         return resultado;
     }
+
+    public async Task<List<ResumenRubroDto>> GetResumenPorRubroAsync(int anio, int mes)
+    {
+        var presupuesto = await _db.PresupuestosMensuales
+            .Include(p => p.Detalles)
+                .ThenInclude(d => d.Concepto)
+                    .ThenInclude(c => c.Rubros)
+                        .ThenInclude(cr => cr.Rubro)
+            .FirstOrDefaultAsync(p => p.Anio == anio && p.Mes == mes);
+
+        if (presupuesto is null) return [];
+
+        var gastosPorConcepto = await _db.Gastos
+            .Where(g => g.PresupuestoMensualId == presupuesto.Id)
+            .GroupBy(g => g.ConceptoId)
+            .Select(g => new { ConceptoId = g.Key, Total = g.Sum(x => x.Importe) })
+            .ToListAsync();
+
+        var resultado = new Dictionary<string, ResumenRubroDto>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var detalle in presupuesto.Detalles)
+        {
+            var rubroItems = detalle.Concepto.Rubros
+                .Where(cr => cr.Rubro.Activo)
+                .Select(cr => (Id: (int?)cr.Rubro.Id, cr.Rubro.Nombre))
+                .ToList();
+
+            if (!rubroItems.Any())
+                rubroItems.Add((Id: null, Nombre: "SIN RUBRO"));
+
+            var gastado = gastosPorConcepto.FirstOrDefault(g => g.ConceptoId == detalle.ConceptoId)?.Total ?? 0;
+
+            foreach (var rubro in rubroItems)
+            {
+                if (!resultado.TryGetValue(rubro.Nombre, out var fila))
+                {
+                    fila = new ResumenRubroDto { RubroId = rubro.Id, RubroNombre = rubro.Nombre };
+                    resultado[rubro.Nombre] = fila;
+                }
+
+                if (detalle.Concepto.Tipo == TipoConcepto.Ingreso)
+                {
+                    fila.IngresosPresupuestados += detalle.ImportePresupuestado;
+                    fila.IngresosReales += gastado;
+                }
+                else
+                {
+                    fila.EgresosPresupuestados += detalle.ImportePresupuestado;
+                    fila.EgresosReales += gastado;
+                }
+            }
+        }
+
+        return resultado.Values
+            .OrderBy(r => r.RubroNombre)
+            .ToList();
+    }
 }

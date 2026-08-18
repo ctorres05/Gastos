@@ -1,0 +1,115 @@
+@page "/reportes/resumen-rubros"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject PresupuestoService PresupuestoService
+
+<PageTitle>Resumen por Rubro</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Resumen por Rubro</h3>
+</div>
+
+<div class="row mb-3 align-items-end">
+    <div class="col-md-3">
+        <label class="form-label">Mes</label>
+        <select class="form-select" @bind="mesSeleccionado">
+            @for (int m = 1; m <= 12; m++)
+            {
+                var mm = m;
+                <option value="@mm">@NombreMes(mm)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Año</label>
+        <select class="form-select" @bind="anioSeleccionado">
+            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Resumen</button>
+    </div>
+</div>
+
+@if (cargando)
+{
+    <p>Cargando...</p>
+}
+else if (resumen is null)
+{
+    <div class="alert alert-info">Selecciona un periodo y presiona Ver Resumen.</div>
+}
+else if (!resumen.Any())
+{
+    <div class="alert alert-warning">No hay presupuesto cargado para @NombreMes(mesSeleccionado) @anioSeleccionado.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>Rubro</th>
+                    <th class="text-end">Ingresos Real</th>
+                    <th class="text-end">Egresos Real</th>
+                    <th class="text-end">Balance Real</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in resumen)
+                {
+                    <tr>
+                        <td class="fw-bold">
+                            @if (r.RubroId.HasValue)
+                            {
+                                <a href="/reportes/detalle-concepto?rubroId=@r.RubroId&mes=@mesSeleccionado&anio=@anioSeleccionado"
+                                   class="text-decoration-none">@r.RubroNombre</a>
+                            }
+                            else
+                            {
+                                @r.RubroNombre
+                            }
+                        </td>
+                        <td class="text-end text-success">@r.IngresosReales.ToString("C")</td>
+                        <td class="text-end text-danger">@r.EgresosReales.ToString("C")</td>
+                        <td class="text-end fw-bold @(r.BalanceReal >= 0 ? "text-success" : "text-danger")">
+                            @r.BalanceReal.ToString("C")
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot class="table-secondary fw-bold">
+                <tr>
+                    <td>TOTAL</td>
+                    <td class="text-end text-success">@resumen.Sum(r => r.IngresosReales).ToString("C")</td>
+                    <td class="text-end text-danger">@resumen.Sum(r => r.EgresosReales).ToString("C")</td>
+                    <td class="text-end @(resumen.Sum(r => r.BalanceReal) >= 0 ? "text-success" : "text-danger")">
+                        @resumen.Sum(r => r.BalanceReal).ToString("C")
+                    </td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+}
+
+@code {
+    private List<ResumenRubroDto>? resumen;
+    private int mesSeleccionado = DateTime.Now.Month;
+    private int anioSeleccionado = DateTime.Now.Year;
+    private bool cargando = false;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        resumen = await PresupuestoService.GetResumenPorRubroAsync(anioSeleccionado, mesSeleccionado);
+        cargando = false;
+    }
+
+    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
+        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
+}

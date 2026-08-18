@@ -11,4 +11,5 @@ public class Concepto
 
     public ICollection<PresupuestoMensualDetalle> Detalles { get; set; } = [];
     public ICollection<Gasto> Gastos { get; set; } = [];
+    public ICollection<ConceptoRubro> Rubros { get; set; } = [];
 }

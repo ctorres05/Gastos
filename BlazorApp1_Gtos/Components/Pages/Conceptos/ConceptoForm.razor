@@ -3,6 +3,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @inject ConceptoService ConceptoService
+@inject RubroService RubroService
 @inject NavigationManager Nav
 
 <PageTitle>@(Id.HasValue ? "Editar Concepto" : "Nuevo Concepto")</PageTitle>
@@ -44,6 +45,26 @@
                                        placeholder="Descripcion opcional..." />
                     </div>
 
+                    @if (Id.HasValue && rubrosDisponibles.Any())
+                    {
+                        <div class="mb-3">
+                            <label class="form-label">Rubros</label>
+                            <div class="border rounded p-2" style="max-height:180px;overflow-y:auto">
+                                @foreach (var r in rubrosDisponibles)
+                                {
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox"
+                                               id="rubro_@r.Id"
+                                               checked="@rubrosSeleccionados.Contains(r.Id)"
+                                               @onchange="e => ToggleRubro(r.Id, (bool)(e.Value ?? false))" />
+                                        <label class="form-check-label" for="rubro_@r.Id">@r.Nombre</label>
+                                    </div>
+                                }
+                            </div>
+                            <small class="text-muted">Selecciona los rubros a los que pertenece este concepto.</small>
+                        </div>
+                    }
+
                     <div class="d-flex gap-2 justify-content-end">
                         <button type="button" class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
                         <button type="submit" class="btn btn-primary" disabled="@guardando">
@@ -62,9 +83,13 @@
     private ConceptoFormModel modelo = new();
     private string errorMsg = "";
     private bool guardando = false;
+    private List<Rubro> rubrosDisponibles = [];
+    private HashSet<int> rubrosSeleccionados = [];
 
     protected override async Task OnInitializedAsync()
     {
+        rubrosDisponibles = await RubroService.GetAllAsync(soloActivos: true);
+
         if (Id.HasValue)
         {
             var concepto = await ConceptoService.GetByIdAsync(Id.Value);
@@ -73,8 +98,17 @@
                 modelo.Nombre = concepto.Nombre;
                 modelo.Tipo = concepto.Tipo;
                 modelo.Descripcion = concepto.Descripcion;
+                rubrosSeleccionados = concepto.Rubros
+                    .Select(cr => cr.RubroId)
+                    .ToHashSet();
             }
         }
+    }
+
+    private void ToggleRubro(int rubroId, bool checked_)
+    {
+        if (checked_) rubrosSeleccionados.Add(rubroId);
+        else rubrosSeleccionados.Remove(rubroId);
     }
 
     private async Task Guardar()
@@ -98,6 +132,7 @@
                 concepto.Tipo = modelo.Tipo;
                 concepto.Descripcion = modelo.Descripcion;
                 await ConceptoService.UpdateAsync(concepto);
+                await ConceptoService.ActualizarRubrosAsync(Id.Value, rubrosSeleccionados);
             }
         }
         else

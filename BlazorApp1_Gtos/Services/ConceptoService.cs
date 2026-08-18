@@ -15,14 +15,22 @@ public class ConceptoService
 
     public async Task<List<Concepto>> GetAllAsync(bool? soloActivos = null)
     {
-        var query = _db.Conceptos.AsQueryable();
+        var query = _db.Conceptos
+            .Include(c => c.Rubros)
+                .ThenInclude(cr => cr.Rubro)
+            .AsQueryable();
+
         if (soloActivos.HasValue)
             query = query.Where(c => c.Activo == soloActivos.Value);
+
         return await query.OrderBy(c => c.Tipo).ThenBy(c => c.Nombre).ToListAsync();
     }
 
     public async Task<Concepto?> GetByIdAsync(int id) =>
-        await _db.Conceptos.FindAsync(id);
+        await _db.Conceptos
+            .Include(c => c.Rubros)
+                .ThenInclude(cr => cr.Rubro)
+            .FirstOrDefaultAsync(c => c.Id == id);
 
     public async Task<bool> ExisteNombreAsync(string nombre, int? excludeId = null)
     {
@@ -57,4 +65,24 @@ public class ConceptoService
 
     public async Task<bool> TieneGastosAsync(int id) =>
         await _db.Gastos.AnyAsync(g => g.ConceptoId == id);
+
+    public async Task ActualizarRubrosAsync(int conceptoId, IEnumerable<int> rubroIds)
+    {
+        var actuales = await _db.ConceptoRubros
+            .Where(cr => cr.ConceptoId == conceptoId)
+            .ToListAsync();
+
+        _db.ConceptoRubros.RemoveRange(actuales);
+
+        foreach (var rubroId in rubroIds)
+        {
+            _db.ConceptoRubros.Add(new ConceptoRubro
+            {
+                ConceptoId = conceptoId,
+                RubroId = rubroId
+            });
+        }
+
+        await _db.SaveChangesAsync();
+    }
 }

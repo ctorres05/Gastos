@@ -1,0 +1,143 @@
+@typeparam TItem
+
+<div class="buscador-select">
+    <input type="text"
+           class="form-control"
+           placeholder="@Placeholder"
+           autocomplete="off"
+           value="@_texto"
+           @oninput="OnInput"
+           @onfocus="OnFocus"
+           @onblur="OnBlur"
+           @onkeydown="OnKeyDown" />
+
+    @if (_abierto)
+    {
+        <div class="buscador-select-lista">
+            @if (_filtradas.Count == 0)
+            {
+                <div class="buscador-select-item disabled text-muted">
+                    Sin coincidencias
+                </div>
+            }
+            @for (var i = 0; i < _filtradas.Count; i++)
+            {
+                var item = _filtradas[i];
+                var activo = i == _indice;
+                <div class="buscador-select-item @(activo ? "activo" : null)"
+                     role="option"
+                     @onmousedown="() => Seleccionar(item)"
+                     @onmouseenter="() => _indice = i">
+                    @ItemText!(item)
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TItem>? Items { get; set; }
+    [Parameter, EditorRequired] public Func<TItem, string>? ItemText { get; set; }
+    [Parameter, EditorRequired] public Func<TItem, int>? ItemValue { get; set; }
+    [Parameter] public int Valor { get; set; }
+    [Parameter] public EventCallback<int> ValorChanged { get; set; }
+    [Parameter] public EventCallback OnSeleccionado { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Buscar...";
+
+    private string _texto = "";
+    private List<TItem> _filtradas = [];
+    private bool _abierto;
+    private int _indice = -1;
+
+    protected override void OnParametersSet()
+    {
+        if (Items is null || ItemText is null || ItemValue is null) return;
+
+        if (Valor > 0)
+        {
+            var coincidencia = Items.FirstOrDefault(i => ItemValue(i) == Valor);
+            _texto = coincidencia is null ? _texto : ItemText!(coincidencia);
+        }
+    }
+
+    private List<TItem> Filtrar(string busqueda)
+    {
+        if (Items is null) return [];
+        if (string.IsNullOrWhiteSpace(busqueda)) return Items.ToList();
+        var b = busqueda.Trim().ToLowerInvariant();
+        return Items.Where(i => ItemText!(i).ToLowerInvariant().Contains(b)).ToList();
+    }
+
+    private void OnFocus()
+    {
+        _filtradas = Filtrar(_texto).ToList();
+        _abierto = true;
+        _indice = -1;
+    }
+
+    private void OnBlur()
+    {
+        _abierto = false;
+    }
+
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        _texto = e.Value?.ToString() ?? "";
+        _filtradas = Filtrar(_texto).ToList();
+        _abierto = true;
+        _indice = -1;
+
+        if (Valor > 0 && Items is not null)
+        {
+            var coincidencia = Items.FirstOrDefault(i => ItemValue!(i) == Valor);
+            if (coincidencia is not null &&
+                !string.Equals(_texto.Trim(), ItemText!(coincidencia), StringComparison.OrdinalIgnoreCase))
+            {
+                await ValorChanged.InvokeAsync(0);
+                await OnSeleccionado.InvokeAsync();
+            }
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "Escape":
+                _abierto = false;
+                break;
+            case "ArrowDown":
+                if (!_abierto)
+                {
+                    _filtradas = Filtrar(_texto).ToList();
+                    _abierto = true;
+                }
+                if (_filtradas.Count > 0)
+                    _indice = (_indice + 1) % _filtradas.Count;
+                break;
+            case "ArrowUp":
+                if (_filtradas.Count > 0)
+                    _indice = (_indice - 1 + _filtradas.Count) % _filtradas.Count;
+                break;
+            case "Enter":
+                if (_abierto && _indice >= 0 && _indice < _filtradas.Count)
+                    await Seleccionar(_filtradas[_indice]);
+                else if (_filtradas.Count == 1 && !_abierto)
+                    await Seleccionar(_filtradas[0]);
+                break;
+            case "Tab":
+                _abierto = false;
+                break;
+        }
+    }
+
+    private async Task Seleccionar(TItem item)
+    {
+        _texto = ItemText!(item);
+        _filtradas = [item];
+        _abierto = false;
+        _indice = -1;
+        await ValorChanged.InvokeAsync(ItemValue!(item));
+        await OnSeleccionado.InvokeAsync();
+    }
+}

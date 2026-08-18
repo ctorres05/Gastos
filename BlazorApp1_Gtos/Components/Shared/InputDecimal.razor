@@ -5,47 +5,49 @@
        value="@_valorTexto"
        placeholder="0,00"
        @onchange="OnChange"
-       @onblur="OnBlur"
-       @onfocus="OnFocus" />
+       @onfocus="OnFocus"
+       @onblur="OnBlur" />
 
 @code {
+    private static readonly System.Globalization.NumberFormatInfo _nf = new()
+    {
+        NumberDecimalSeparator = ",",
+        NumberGroupSeparator = ".",
+        NumberGroupSizes = new[] { 3 },
+        NumberDecimalDigits = 2
+    };
+
     private string _valorTexto = "0,00";
+    private bool _editando = false;
 
     protected override void OnParametersSet()
     {
         if (!_editando)
-            _valorTexto = Value.ToString("N2");
+            _valorTexto = Value.ToString("N2", _nf);
     }
-
-    private bool _editando = false;
 
     private void OnFocus()
     {
         _editando = true;
-        _valorTexto = Value == 0 ? "" : Value.ToString("N2");
+        _valorTexto = Value == 0 ? "" : Value.ToString("N2", _nf);
     }
 
-    private void OnBlur(FocusEventArgs e)
+    private void OnBlur()
     {
         _editando = false;
-        FormatearValor(_valorTexto);
+        _valorTexto = CurrentValue.ToString("N2", _nf);
     }
 
     private void OnChange(ChangeEventArgs e)
     {
-        _valorTexto = e.Value?.ToString() ?? "";
-        FormatearValor(_valorTexto);
-    }
-
-    private void FormatearValor(string texto)
-    {
+        var texto = e.Value?.ToString() ?? "";
         var limpio = texto.Replace(".", "").Replace(",", ".");
         if (decimal.TryParse(limpio, System.Globalization.NumberStyles.Any,
             System.Globalization.CultureInfo.InvariantCulture, out var resultado))
         {
             resultado = Math.Round(resultado, 2);
             CurrentValue = resultado;
-            _valorTexto = resultado.ToString("N2");
+            _valorTexto = resultado.ToString("N2", _nf);
         }
         else
         {
@@ -60,6 +62,7 @@
         if (decimal.TryParse(limpio, System.Globalization.NumberStyles.Any,
             System.Globalization.CultureInfo.InvariantCulture, out result))
         {
+            result = Math.Round(result, 2);
             validationErrorMessage = "";
             return true;
         }

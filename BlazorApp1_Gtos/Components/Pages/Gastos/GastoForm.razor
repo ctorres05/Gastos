@@ -29,13 +29,13 @@
 
                 <div class="mb-3">
                     <label class="form-label">Concepto <span class="text-danger">*</span></label>
-                    <select class="form-select" @bind="conceptoId" @bind:after="OnConceptoCambiado">
-                        <option value="0">-- Seleccionar concepto --</option>
-                        @foreach (var c in conceptos)
-                        {
-                            <option value="@c.Id">[@c.Tipo] @c.Nombre</option>
-                        }
-                    </select>
+                    <BuscadorSelect TItem="Concepto"
+                                    Items="conceptos"
+                                    ItemText="@(c => $"[{c.Tipo}] {c.Nombre}")"
+                                    ItemValue="c => c.Id"
+                                    @bind-Valor="conceptoId"
+                                    OnSeleccionado="OnConceptoCambiado"
+                                    Placeholder="Escriba para buscar un concepto..." />
                 </div>
 
                 @if (conceptoId > 0 && presupuestoDetalle is not null)
@@ -116,7 +116,7 @@
 
     private List<Concepto> conceptos = [];
     private int conceptoId = 0;
-    private DateTime fecha = DateTime.Now;
+    private DateTime fecha = DateTime.Today;
     private decimal importe = 0;
     private string? descripcion;
     private string errorMsg = "";
@@ -165,7 +165,7 @@
     {
         if (DateTime.TryParse(e.Value?.ToString(), out var nuevaFecha))
         {
-            fecha = nuevaFecha;
+            fecha = nuevaFecha.Kind == DateTimeKind.Utc ? nuevaFecha : DateTime.SpecifyKind(nuevaFecha, DateTimeKind.Utc);
             presupuestoActual = await PresupuestoService.GetByPeriodoAsync(fecha.Year, fecha.Month);
             if (presupuestoActual is null)
                 advertenciaMsg = $"No existe presupuesto para {fecha:MMMM yyyy}. Podra guardar el gasto pero no tendra presupuesto asociado.";
@@ -228,7 +228,7 @@
             if (gasto is not null)
             {
                 gasto.ConceptoId = conceptoId;
-                gasto.Fecha = fecha;
+                gasto.Fecha = fecha.Kind == DateTimeKind.Utc ? fecha : DateTime.SpecifyKind(fecha, DateTimeKind.Utc);
                 gasto.Importe = importe;
                 gasto.Descripcion = descripcion;
                 gasto.PresupuestoMensualId = presupuestoActual.Id;
@@ -241,7 +241,7 @@
             {
                 ConceptoId = conceptoId,
                 UsuarioId = usuarioId,
-                Fecha = fecha,
+                Fecha = fecha.Kind == DateTimeKind.Utc ? fecha : DateTime.SpecifyKind(fecha, DateTimeKind.Utc),
                 Importe = importe,
                 Descripcion = descripcion,
                 PresupuestoMensualId = presupuestoActual.Id

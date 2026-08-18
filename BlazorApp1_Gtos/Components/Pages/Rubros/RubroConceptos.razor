@@ -1,0 +1,100 @@
+@page "/rubros/{RubroId:int}/conceptos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject RubroService RubroService
+@inject NavigationManager Nav
+
+<PageTitle>Asignacion de Conceptos</PageTitle>
+
+@if (rubro is null)
+{
+    <p>Cargando...</p>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3>Asignar Conceptos a Rubro: @rubro.Nombre</h3>
+        <button class="btn btn-secondary" @onclick="Volver">Volver</button>
+    </div>
+
+    <div class="alert alert-info py-2">
+        Usa los botones de Agregar/Quitar para administrar el grupo de conceptos del rubro.
+    </div>
+
+    <table class="table table-hover table-bordered table-sm">
+        <thead class="table-dark">
+            <tr>
+                <th>Concepto</th>
+                <th>Tipo</th>
+                <th>Estado</th>
+                <th class="text-center">Asignacion</th>
+                <th class="text-center">Accion</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in conceptos)
+            {
+                <tr>
+                    <td>@c.ConceptoNombre</td>
+                    <td>
+                        <span class="badge @(c.Tipo == TipoConcepto.Ingreso ? "bg-success" : "bg-danger")">@c.Tipo</span>
+                    </td>
+                    <td>
+                        <span class="badge @(c.Activo ? "bg-primary" : "bg-secondary")">
+                            @(c.Activo ? "Activo" : "Inactivo")
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge @(c.Asignado ? "bg-info" : "bg-light text-dark")">
+                            @(c.Asignado ? "Asignado" : "No asignado")
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <button class="btn btn-sm @(c.Asignado ? "btn-outline-danger" : "btn-outline-success")"
+                                @onclick="() => Toggle(c)">
+                            @(c.Asignado ? "Quitar" : "Agregar")
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (!string.IsNullOrWhiteSpace(mensaje))
+{
+    <div class="alert alert-success mt-2">@mensaje</div>
+}
+
+@code {
+    [Parameter] public int RubroId { get; set; }
+
+    private Rubro? rubro;
+    private List<ConceptoAsignacionRubroDto> conceptos = [];
+    private string mensaje = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        rubro = await RubroService.GetByIdAsync(RubroId);
+        await CargarConceptos();
+    }
+
+    private async Task CargarConceptos()
+    {
+        conceptos = await RubroService.GetConceptosConAsignacionAsync(RubroId);
+    }
+
+    private async Task Toggle(ConceptoAsignacionRubroDto concepto)
+    {
+        var ahoraAsignado = await RubroService.ToggleConceptoAsync(RubroId, concepto.ConceptoId);
+        mensaje = ahoraAsignado
+            ? $"Concepto '{concepto.ConceptoNombre}' agregado al rubro."
+            : $"Concepto '{concepto.ConceptoNombre}' quitado del rubro.";
+
+        await CargarConceptos();
+        await Task.Delay(2500);
+        mensaje = string.Empty;
+    }
+
+    private void Volver() => Nav.NavigateTo("/rubros");
+}

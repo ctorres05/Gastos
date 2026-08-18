@@ -34,6 +34,14 @@ SAGF es una aplicacion web desarrollada en Blazor .NET 10 que permite a un grupo
   - **Egreso**: resta al presupuesto (ej: alquiler, supermercado).
 - Los conceptos pueden activarse o desactivarse sin eliminarse.
 - Solo el administrador puede crear, editar o desactivar conceptos.
+- Cada concepto puede asignarse a uno o varios rubros para agrupacion en reportes.
+
+### Modulo 3 — Rubros
+- Los rubros son agrupadores opcionales de conceptos destinados a simplificar los reportes.
+- Un rubro puede contener multiples conceptos; un concepto puede pertenecer a multiples rubros.
+- Operaciones disponibles: crear, editar, activar/desactivar y administrar conceptos asignados.
+- La asignacion/desasignacion de conceptos a un rubro se realiza con acciones individuales de Agregar/Quitar.
+- Los conceptos sin rubro asignado aparecen agrupados bajo "SIN RUBRO" en el reporte por rubro.
 
 ### Modulo 3 — Presupuesto Mensual
 - Cada mes tiene un presupuesto propio compuesto por conceptos con montos asignados.
@@ -57,9 +65,10 @@ SAGF es una aplicacion web desarrollada en Blazor .NET 10 que permite a un grupo
 - Todos los reportes se visualizan por corte mensual (mes/anio seleccionable).
 - Reportes disponibles:
   1. **Resumen mensual**: presupuestado vs real por concepto, con diferencia y porcentaje de ejecucion.
-  2. **Detalle por concepto**: lista de gastos del concepto en el mes seleccionado.
+  2. **Detalle por concepto**: lista de gastos del concepto en el mes; el selector de concepto puede pre-filtrarse por rubro.
   3. **Aporte por usuario**: cuanto registro cada usuario en el mes, por concepto y total.
   4. **Comparativo anual**: evolucion mensual del presupuesto vs gasto real a lo largo del anio.
+  5. **Resumen por rubro**: totales de ingresos y egresos reales agrupados por rubro; cada rubro es un link de drill-down al detalle filtrado por ese rubro.
 
 ---
 
@@ -75,6 +84,9 @@ SAGF es una aplicacion web desarrollada en Blazor .NET 10 que permite a un grupo
 | RN06 | Solo el administrador gestiona conceptos y usuarios. |
 | RN07 | Todos los usuarios ven el mismo presupuesto familiar compartido. |
 | RN08 | Los reportes muestran datos historicos sin restriccion de edicion posterior. |
+| RN09 | Un concepto puede pertenecer a cero, uno o varios rubros simultaneamente. |
+| RN10 | Los conceptos sin rubro asignado se agrupan bajo "SIN RUBRO" en el reporte por rubro. |
+| RN11 | Desactivar un rubro no elimina sus asignaciones; los conceptos quedan asociados pero el rubro no aparece en reportes activos. |
 
 ---
 
@@ -92,3 +104,4 @@ SAGF es una aplicacion web desarrollada en Blazor .NET 10 que permite a un grupo
 | Version | Fecha      | Estado    |
 |---------|------------|-----------|
 | 1.0     | 2025-07-14 | Borrador inicial |
+| 1.1     | 2026-06-04 | Incorporacion de Modulo Rubros y actualizacion de Reportes |

@@ -1,0 +1,248 @@
+@page "/presupuesto-personal/nuevo"
+@page "/presupuesto-personal/editar/{Id:int}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject PresupuestoPersonalService Service
+@inject NavigationManager Nav
+
+<PageTitle>@(Id > 0 ? "Editar Presupuesto Personal" : "Nuevo Presupuesto Personal")</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">@(Id > 0 ? "Editar Presupuesto Personal" : "Nuevo Presupuesto Personal")</h5>
+            </div>
+            <div class="card-body">
+
+                @if (!string.IsNullOrEmpty(errorMsg))
+                {
+                    <div class="alert alert-danger">@errorMsg</div>
+                }
+
+                @if (Id == 0)
+                {
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Mes <span class="text-danger">*</span></label>
+                            <select class="form-select" @bind="mesSeleccionado" @bind:after="VerificarDuplicado">
+                                @for (int m = 1; m <= 12; m++)
+                                {
+                                    var mm = m;
+                                    <option value="@mm">@NombreMes(mm)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Año <span class="text-danger">*</span></label>
+                            <select class="form-select" @bind="anioSeleccionado" @bind:after="VerificarDuplicado">
+                                @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
+                                {
+                                    <option value="@a">@a</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                }
+
+                @if (periodoYaExiste)
+                {
+                    <div class="alert alert-warning py-2">
+                        Ya existe un presupuesto personal con ese nombre para <strong>@NombreMes(mesSeleccionado) @anioSeleccionado</strong>.
+                    </div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label">Nombre <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" @bind="nombre" maxlength="100" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Descripción</label>
+                    <textarea class="form-control" @bind="descripcion" rows="2" maxlength="500"></textarea>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Monto Objetivo <span class="text-danger">*</span></label>
+                        <InputDecimal class="form-control" @bind-Value="montoObjetivo" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Monto Actual</label>
+                        <InputDecimal class="form-control" @bind-Value="montoActual" />
+                    </div>
+                </div>
+
+                @if (Id > 0)
+                {
+                    <div class="mb-3">
+                        <label class="form-label">Estado</label>
+                        <select class="form-select" @bind="estado">
+                            <option value="@EstadoPresupuestoPersonal.Activo">Activo</option>
+                            <option value="@EstadoPresupuestoPersonal.Completado">Completado</option>
+                            <option value="@EstadoPresupuestoPersonal.Cancelado">Cancelado</option>
+                        </select>
+                    </div>
+                }
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary" @onclick="Guardar" disabled="@cargando">
+                        @(cargando ? "Guardando..." : "Guardar")
+                    </button>
+                    <button class="btn btn-outline-secondary" @onclick="Cancelar">Cancelar</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private string? nombre;
+    private string? descripcion;
+    private decimal montoObjetivo;
+    private decimal montoActual;
+    private int mesSeleccionado = DateTime.Now.Month;
+    private int anioSeleccionado = DateTime.Now.Year;
+    private EstadoPresupuestoPersonal estado = EstadoPresupuestoPersonal.Activo;
+    private string? errorMsg;
+    private bool cargando;
+    private bool periodoYaExiste;
+
+    private static string NombreMes(int m) =>
+        m switch
+        {
+            1 => "Enero", 2 => "Febrero", 3 => "Marzo",
+            4 => "Abril", 5 => "Mayo", 6 => "Junio",
+            7 => "Julio", 8 => "Agosto", 9 => "Septiembre",
+            10 => "Octubre", 11 => "Noviembre", 12 => "Diciembre",
+            _ => "?"
+        };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await Service.AsegurarTablaAsync();
+
+            if (Id > 0)
+            {
+                var p = await Service.GetByIdAsync(Id);
+                if (p is null)
+                {
+                    errorMsg = "Presupuesto no encontrado.";
+                    return;
+                }
+
+                nombre = p.Nombre;
+                descripcion = p.Descripcion;
+                montoObjetivo = p.MontoObjetivo;
+                montoActual = p.MontoActual;
+                mesSeleccionado = p.Mes;
+                anioSeleccionado = p.Anio;
+                estado = p.Estado;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"Error: {ex.Message}";
+        }
+    }
+
+    private async Task VerificarDuplicado()
+    {
+        if (Id == 0 && !string.IsNullOrWhiteSpace(nombre))
+        {
+            periodoYaExiste = await Service.ExisteNombreAsync(nombre, mesSeleccionado, anioSeleccionado);
+        }
+        else
+        {
+            periodoYaExiste = false;
+        }
+    }
+
+    private async Task Guardar()
+    {
+        errorMsg = null;
+
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            errorMsg = "El nombre es obligatorio.";
+            return;
+        }
+
+        if (montoObjetivo <= 0)
+        {
+            errorMsg = "El monto objetivo debe ser mayor a cero.";
+            return;
+        }
+
+        try
+        {
+            var duplicado = await Service.ExisteNombreAsync(nombre, mesSeleccionado, anioSeleccionado, Id > 0 ? Id : null);
+            if (duplicado)
+            {
+                errorMsg = "Ya existe un presupuesto personal con ese nombre para este período.";
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"Error al verificar nombre: {ex.Message}";
+            return;
+        }
+
+        cargando = true;
+
+        try
+        {
+            if (Id > 0)
+            {
+                var p = await Service.GetByIdAsync(Id);
+                if (p is null)
+                {
+                    errorMsg = "Presupuesto no encontrado.";
+                    return;
+                }
+
+                p.Nombre = nombre.Trim();
+                p.Descripcion = descripcion?.Trim();
+                p.MontoObjetivo = montoObjetivo;
+                p.MontoActual = montoActual;
+                p.Mes = mesSeleccionado;
+                p.Anio = anioSeleccionado;
+                p.Estado = estado;
+
+                await Service.ActualizarAsync(p);
+            }
+            else
+            {
+                var p = new PresupuestoPersonal
+                {
+                    Nombre = nombre.Trim(),
+                    Descripcion = descripcion?.Trim(),
+                    MontoObjetivo = montoObjetivo,
+                    MontoActual = montoActual,
+                    Mes = mesSeleccionado,
+                    Anio = anioSeleccionado,
+                };
+
+                await Service.CrearAsync(p);
+            }
+
+            Nav.NavigateTo("/presupuesto-personal");
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"Error al guardar: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private void Cancelar() => Nav.NavigateTo("/presupuesto-personal");
+}

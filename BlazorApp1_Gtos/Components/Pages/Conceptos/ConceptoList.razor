@@ -2,6 +2,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @inject ConceptoService ConceptoService
+@inject RubroService RubroService
 @inject NavigationManager Nav
 
 <PageTitle>Conceptos</PageTitle>
@@ -12,21 +13,30 @@
 </div>
 
 <div class="row mb-3">
-    <div class="col-md-4">
+    <div class="col-md-3">
         <select class="form-select" @bind="filtroTipo">
             <option value="">Todos los tipos</option>
             <option value="Ingreso">Ingreso</option>
             <option value="Egreso">Egreso</option>
         </select>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
         <select class="form-select" @bind="filtroActivo">
             <option value="">Todos</option>
             <option value="true">Solo activos</option>
             <option value="false">Solo inactivos</option>
         </select>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
+        <select class="form-select" @bind="filtroRubroId">
+            <option value="0">Todos los rubros</option>
+            @foreach (var r in rubros)
+            {
+                <option value="@r.Id">@r.Nombre</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
         <button class="btn btn-secondary w-100" @onclick="CargarConceptos">Filtrar</button>
     </div>
 </div>
@@ -46,6 +56,7 @@ else
             <tr>
                 <th>Nombre</th>
                 <th>Tipo</th>
+                <th>Rubros</th>
                 <th>Descripcion</th>
                 <th>Estado</th>
                 <th class="text-center">Acciones</th>
@@ -60,6 +71,19 @@ else
                         <span class="badge @(c.Tipo == TipoConcepto.Ingreso ? "bg-success" : "bg-danger")">
                             @c.Tipo
                         </span>
+                    </td>
+                    <td>
+                        @if (c.Rubros.Any())
+                        {
+                            @foreach (var cr in c.Rubros)
+                            {
+                                <span class="badge bg-info text-dark me-1">@cr.Rubro.Nombre</span>
+                            }
+                        }
+                        else
+                        {
+                            <span class="text-muted fst-italic">Sin rubro</span>
+                        }
                     </td>
                     <td>@c.Descripcion</td>
                     <td>
@@ -87,11 +111,17 @@ else
 
 @code {
     private List<Concepto>? conceptos;
+    private List<Rubro> rubros = [];
     private string filtroTipo = "";
     private string filtroActivo = "true";
+    private int filtroRubroId = 0;
     private string mensaje = "";
 
-    protected override async Task OnInitializedAsync() => await CargarConceptos();
+    protected override async Task OnInitializedAsync()
+    {
+        rubros = await RubroService.GetAllAsync(soloActivos: true);
+        await CargarConceptos();
+    }
 
     private async Task CargarConceptos()
     {
@@ -104,9 +134,10 @@ else
 
         var todos = await ConceptoService.GetAllAsync(activo);
 
-        conceptos = string.IsNullOrEmpty(filtroTipo)
-            ? todos
-            : todos.Where(c => c.Tipo.ToString() == filtroTipo).ToList();
+        conceptos = todos
+            .Where(c => string.IsNullOrEmpty(filtroTipo) || c.Tipo.ToString() == filtroTipo)
+            .Where(c => filtroRubroId == 0 || c.Rubros.Any(cr => cr.RubroId == filtroRubroId))
+            .ToList();
     }
 
     private void NuevoConcepto() => Nav.NavigateTo("/conceptos/nuevo");

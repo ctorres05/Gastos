@@ -95,6 +95,7 @@
 3. Ingresa: Nombre (obligatorio, max 150 caracteres), Tipo (Ingreso/Egreso, por defecto Egreso), Descripcion (opcional, max 500 caracteres).
 4. El sistema valida que el nombre no este duplicado (case-insensitive).
 5. El sistema guarda el concepto con `Activo = true` y redirige al listado.
+6. La asignacion de rubros se realiza posteriormente desde la gestion de rubros (CU-14).
 
 **Flujo alternativo — Nombre duplicado:**
 - En el paso 4, el sistema muestra: "Ya existe un concepto con ese nombre."
@@ -102,8 +103,13 @@
 **Flujo principal — Editar concepto:**
 1. El usuario selecciona "Editar" en un concepto del listado (ruta `/conceptos/editar/{Id}`).
 2. Modifica Nombre, Tipo o Descripcion.
-3. El sistema valida nombre duplicado excluyendo el concepto actual.
-4. El sistema guarda los cambios y redirige al listado.
+3. Puede agregar o quitar rubros asociados al concepto mediante un selector multiple con los rubros activos disponibles.
+4. El sistema valida nombre duplicado excluyendo el concepto actual.
+5. El sistema guarda los campos del concepto y actualiza las asignaciones de rubro seleccionadas.
+6. El sistema redirige al listado.
+
+**Flujo alternativo — Sin rubros activos configurados:**
+- En el paso 3, si no existe ningun rubro activo, el selector de rubros no se muestra o aparece vacio.
 
 **Flujo principal — Activar / Desactivar concepto:**
 1. El usuario selecciona "Desactivar" en un concepto activo (o "Activar" en uno inactivo).
@@ -111,9 +117,10 @@
 3. El sistema muestra mensaje de confirmacion en el listado.
 
 **Flujo principal — Filtrar listado:**
-1. El usuario selecciona filtros de Tipo (Todos / Ingreso / Egreso) y Estado (Todos / Solo activos / Solo inactivos).
+1. El usuario selecciona filtros de Tipo (Todos / Ingreso / Egreso), Estado (Todos / Solo activos / Solo inactivos) y Rubro (Todos / un rubro especifico).
 2. Hace click en "Filtrar".
-3. El sistema muestra los conceptos que coincidan con los filtros aplicados.
+3. El sistema muestra los conceptos que coincidan con los tres filtros aplicados.
+4. Si se filtra por un rubro, solo se muestran los conceptos asignados a ese rubro.
 
 ---
 
@@ -232,12 +239,18 @@
 **Ruta:** `/reportes/detalle-concepto`
 
 **Flujo principal:**
-1. El usuario selecciona mes, anio y un concepto especifico, luego hace click en "Ver Detalle".
-2. El sistema muestra el listado de gastos individuales de ese concepto en el periodo, con fecha, importe, usuario y descripcion.
-3. El sistema muestra el total gastado y el importe presupuestado para ese concepto en el mes.
+1. El usuario selecciona mes y anio.
+2. Opcionalmente selecciona un rubro para acotar el listado de conceptos disponibles.
+3. Selecciona un concepto y hace click en "Ver Detalle".
+4. El sistema muestra el listado de gastos individuales de ese concepto en el periodo, con fecha, importe, usuario y descripcion.
+5. El sistema muestra el total gastado y el importe presupuestado para ese concepto en el mes.
 
 **Flujo alternativo — Sin gastos:**
 - El sistema muestra: "No hay gastos para el concepto seleccionado en [mes] [anio]."
+
+**Flujo alternativo — Llegada por drill-down desde Resumen por Rubro:**
+- El rubro, mes y anio vienen pre-seleccionados via query string (`?rubroId=X&mes=M&anio=A`).
+- El selector de conceptos muestra solo los del rubro seleccionado.
 
 ---
 
@@ -275,9 +288,74 @@
 
 ---
 
+## CU-13 — Gestion de Rubros
+
+**Actor:** Usuario autenticado
+**Precondicion:** El usuario esta autenticado.
+**Ruta:** `/rubros`
+
+**Flujo principal — Crear rubro:**
+1. El usuario accede a Rubros y selecciona "+ Nuevo Rubro" (ruta `/rubros/nuevo`).
+2. Ingresa Nombre (obligatorio, max 150 caracteres) y Descripcion (opcional, max 500 caracteres).
+3. El sistema valida que el nombre no este duplicado (case-insensitive).
+4. El sistema guarda el rubro con `Activo = true` y redirige al listado.
+
+**Flujo alternativo — Nombre duplicado:**
+- En el paso 3, el sistema muestra: "Ya existe un rubro con ese nombre."
+
+**Flujo principal — Editar rubro:**
+1. El usuario selecciona "Editar" en un rubro (ruta `/rubros/editar/{Id}`).
+2. Modifica Nombre o Descripcion.
+3. El sistema valida nombre duplicado excluyendo el rubro actual.
+4. El sistema guarda los cambios y redirige al listado.
+
+**Flujo principal — Activar / Desactivar rubro:**
+1. El usuario selecciona "Desactivar" en un rubro activo (o "Activar" en uno inactivo).
+2. El sistema cambia el estado `Activo` (baja logica).
+3. El sistema muestra mensaje de confirmacion.
+
+---
+
+## CU-14 — Asignacion de Conceptos a un Rubro
+
+**Actor:** Usuario autenticado
+**Precondicion:** El rubro existe.
+**Ruta:** `/rubros/{Id}/conceptos`
+
+**Flujo principal:**
+1. El usuario selecciona "Conceptos" en un rubro del listado.
+2. El sistema muestra todos los conceptos del catalogo con su estado de asignacion al rubro.
+3. Para agregar un concepto, el usuario hace click en "Agregar" en la fila correspondiente.
+4. Para quitar un concepto, el usuario hace click en "Quitar" en la fila correspondiente.
+5. El sistema actualiza la asignacion de inmediato y muestra confirmacion.
+
+**Restricciones:**
+- Un mismo concepto puede asignarse a multiples rubros.
+- No hay cantidad minima ni maxima de conceptos por rubro.
+
+---
+
+## CU-15 — Reporte Resumen por Rubro
+
+**Actor:** Usuario autenticado
+**Precondicion:** El usuario esta autenticado.
+**Ruta:** `/reportes/resumen-rubros`
+
+**Flujo principal:**
+1. El usuario selecciona mes y anio y hace click en "Ver Resumen".
+2. El sistema agrupa los conceptos del presupuesto por rubro y muestra: Ingresos Reales, Egresos Reales y Balance Real por cada rubro.
+3. Los conceptos sin rubro se agrupan bajo la fila "SIN RUBRO".
+4. El nombre de cada rubro es un link que navega a `/reportes/detalle-concepto?rubroId=X&mes=M&anio=A` con el rubro y periodo pre-seleccionados.
+
+**Flujo alternativo — Sin presupuesto para el periodo:**
+- El sistema muestra: "No hay presupuesto cargado para [mes] [anio]."
+
+---
+
 ## Estado del Documento
 
 | Version | Fecha      | Estado            |
 |---------|------------|-------------------|
 | 1.0     | 2025-07-14 | Borrador inicial   |
 | 1.1     | 2025-07-14 | Actualizado segun codigo implementado |
+| 1.2     | 2026-06-04 | CU-13, CU-14, CU-15 incorporados; CU-10 actualizado con filtro por rubro |

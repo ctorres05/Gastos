@@ -4,6 +4,7 @@
 @inject GastoService GastoService
 @inject ConceptoService ConceptoService
 @inject PresupuestoService PresupuestoService
+@inject RubroService RubroService
 
 <PageTitle>Detalle por Concepto</PageTitle>
 
@@ -29,20 +30,39 @@
             }
         </select>
     </div>
-    <div class="col-md-4">
+    <div class="col-md-3">
+        <label class="form-label">Rubro</label>
+        <select class="form-select" @bind="rubroIdSeleccionado" @bind:after="OnRubroCambiado">
+            <option value="0">-- Todos los rubros --</option>
+            @foreach (var r in rubros)
+            {
+                <option value="@r.Id">@r.Nombre</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
         <label class="form-label">Concepto</label>
-        <select class="form-select" @bind="conceptoIdSeleccionado">
+        <select @key="rubroIdSeleccionado" class="form-select" @bind="conceptoIdSeleccionado">
             <option value="0">-- Seleccionar concepto --</option>
-            @foreach (var c in conceptos)
+            @foreach (var c in conceptosFiltrados)
             {
                 <option value="@c.Id">[@c.Tipo] @c.Nombre</option>
             }
         </select>
+        @if (!conceptosFiltrados.Any() && rubroIdSeleccionado != 0)
+        {
+            <small class="text-warning">El rubro seleccionado no tiene conceptos asignados.</small>
+        }
     </div>
     <div class="col-md-2">
         <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Detalle</button>
     </div>
 </div>
+
+@if (!string.IsNullOrEmpty(errorFiltro))
+{
+    <div class="alert alert-warning py-2">@errorFiltro</div>
+}
 
 @if (cargando)
 {
@@ -119,23 +139,69 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "rubroId")] public int RubroIdQuery { get; set; } = 0;
+    [SupplyParameterFromQuery(Name = "mes")] public int MesQuery { get; set; } = 0;
+    [SupplyParameterFromQuery(Name = "anio")] public int AnioQuery { get; set; } = 0;
+
     private List<Concepto> conceptos = [];
+    private List<Concepto> conceptosFiltrados = [];
+    private List<Rubro> rubros = [];
     private List<Gasto>? gastos;
     private int mesSeleccionado = DateTime.Now.Month;
     private int anioSeleccionado = DateTime.Now.Year;
     private int conceptoIdSeleccionado = 0;
+    private int rubroIdSeleccionado = 0;
     private decimal presupuestado = 0;
     private decimal totalReal = 0;
     private bool cargando = false;
+    private string errorFiltro = "";
 
     protected override async Task OnInitializedAsync()
     {
+        if (MesQuery > 0) mesSeleccionado = MesQuery;
+        if (AnioQuery > 0) anioSeleccionado = AnioQuery;
+
         conceptos = await ConceptoService.GetAllAsync(soloActivos: false);
+        conceptosFiltrados = conceptos;
+        rubros = await RubroService.GetAllAsync(soloActivos: true);
+
+        if (RubroIdQuery > 0)
+        {
+            rubroIdSeleccionado = RubroIdQuery;
+            await OnRubroCambiado();
+        }
+    }
+
+    private async Task OnRubroCambiado()
+    {
+        conceptoIdSeleccionado = 0;
+        gastos = null;
+        errorFiltro = "";
+
+        if (rubroIdSeleccionado == 0)
+        {
+            conceptosFiltrados = conceptos;
+        }
+        else
+        {
+            var rubro = await RubroService.GetByIdAsync(rubroIdSeleccionado);
+            conceptosFiltrados = rubro?.Conceptos
+                .Select(cr => cr.Concepto)
+                .OrderBy(c => c.Tipo)
+                .ThenBy(c => c.Nombre)
+                .ToList() ?? [];
+        }
     }
 
     private async Task Cargar()
     {
-        if (conceptoIdSeleccionado == 0) return;
+        errorFiltro = "";
+
+        if (conceptoIdSeleccionado == 0)
+        {
+            errorFiltro = "Debe seleccionar un concepto para ver el detalle.";
+            return;
+        }
 
         cargando = true;
         gastos = await GastoService.GetByPeriodoYConceptoAsync(anioSeleccionado, mesSeleccionado, conceptoIdSeleccionado);

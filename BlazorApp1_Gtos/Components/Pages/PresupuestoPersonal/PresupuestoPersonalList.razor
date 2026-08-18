@@ -1,0 +1,411 @@
+@page "/presupuesto-personal"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject PresupuestoPersonalService Service
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Presupuesto Personal</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Mis Presupuestos Personales</h3>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" @onclick="CopiarMesAnterior" disabled="@copiando">
+            @(copiando ? "Copiando..." : "Copiar del mes anterior")
+        </button>
+        <button class="btn btn-primary" @onclick="Nuevo">+ Nuevo Presupuesto Personal</button>
+    </div>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-3">
+        <select class="form-select" @bind="filtroAnio">
+            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
+            {
+                <option value="@a">@a</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select class="form-select" @bind="filtroMes">
+            <option value="0">Todos los meses</option>
+            @for (int m = 1; m <= 12; m++)
+            {
+                var mm = m;
+                <option value="@mm">@NombreMes(mm)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary w-100" @onclick="Cargar">Filtrar</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(successMsg))
+{
+    <div class="alert alert-success">@successMsg</div>
+}
+
+@if (!string.IsNullOrEmpty(errorMsg))
+{
+    <div class="alert alert-danger">@errorMsg</div>
+}
+
+@if (items is null && string.IsNullOrEmpty(errorMsg))
+{
+    <p class="text-muted">Cargando...</p>
+}
+else if (items is not null && !items.Any())
+{
+    <div class="alert alert-info">No tenés presupuestos personales aún. ¡Creá uno nuevo!</div>
+}
+else if (items is not null)
+{
+    <div class="row">
+        @foreach (var p in items)
+        {
+            <div class="col-md-6 col-lg-4 mb-3">
+                <div class="card shadow-sm h-100 @(p.Estado == EstadoPresupuestoPersonal.Completado ? "border-success" : p.Estado == EstadoPresupuestoPersonal.Cancelado ? "border-secondary opacity-75" : "")">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h5 class="card-title mb-0">@p.Nombre</h5>
+                            @switch (p.Estado)
+                            {
+                                case EstadoPresupuestoPersonal.Activo:
+                                    <span class="badge bg-primary">Activo</span>
+                                    break;
+                                case EstadoPresupuestoPersonal.Completado:
+                                    <span class="badge bg-success">Completado</span>
+                                    break;
+                                case EstadoPresupuestoPersonal.Cancelado:
+                                    <span class="badge bg-secondary">Cancelado</span>
+                                    break;
+                            }
+                        </div>
+
+                        @if (!string.IsNullOrEmpty(p.Descripcion))
+                        {
+                            <p class="card-text text-muted small mb-2">@p.Descripcion</p>
+                        }
+
+                        <div class="small text-muted mb-2">
+                            @NombreMes(p.Mes) @p.Anio
+                        </div>
+
+                        @{
+                            var progreso = p.MontoObjetivo > 0 ? Math.Min(p.MontoActual / p.MontoObjetivo * 100, 100) : 0;
+                            var porcentaje = Math.Round(progreso, 1);
+                            var barClass = porcentaje >= 100 ? "bg-success" : porcentaje >= 50 ? "bg-warning" : "bg-primary";
+                        }
+
+                        <div class="mt-auto">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span>$@p.MontoActual.ToString("N2")</span>
+                                <span>$@p.MontoObjetivo.ToString("N2")</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 8px;">
+                                <div class="progress-bar @barClass" role="progressbar"
+                                     style="width: @(porcentaje)%"
+                                     aria-valuenow="@porcentaje" aria-valuemin="0" aria-valuemax="100">
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>@porcentaje%</span>
+                                <span>@NombreMes(p.Mes) @p.Anio</span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                            @if (p.Estado == EstadoPresupuestoPersonal.Activo)
+                            {
+                                <button class="btn btn-sm btn-outline-primary flex-fill" @onclick="() => Avance(p)">
+                                    Registrar Avance
+                                </button>
+                            }
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => Editar(p.Id)" title="Editar">
+                                <span class="bi bi-pencil"></span>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmarEliminar(p)" title="Eliminar">
+                                <span class="bi bi-trash"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (mostrarModalAvance && itemParaAvance is not null)
+{
+    <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title">Avance: @itemParaAvance.Nombre</h6>
+                    <button type="button" class="btn-close" @onclick="CerrarModalAvance"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Monto actual acumulado</label>
+                    <input type="number" class="form-control" step="0.01" min="0"
+                           @bind="nuevoMontoAvance" />
+                    @if (!string.IsNullOrEmpty(errorAvance))
+                    {
+                        <div class="text-danger small mt-1">@errorAvance</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CerrarModalAvance">Cancelar</button>
+                    <button class="btn btn-primary" @onclick="GuardarAvance">Guardar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (mostrarModalEliminar && itemParaEliminar is not null)
+{
+    <div class="modal d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-sm modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title">Eliminar presupuesto</h6>
+                    <button type="button" class="btn-close" @onclick="CerrarModalEliminar"></button>
+                </div>
+                <div class="modal-body">
+                    <p>¿Eliminar <strong>@itemParaEliminar.Nombre</strong>?</p>
+                    @if (!string.IsNullOrEmpty(errorEliminar))
+                    {
+                        <div class="text-danger small">@errorEliminar</div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CerrarModalEliminar">Cancelar</button>
+                    <button class="btn btn-danger" @onclick="Eliminar">Sí, eliminar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (items is not null)
+{
+    <hr class="mt-5" />
+    <h5 class="mb-3 text-muted">📈 Evolución últimos 6 meses</h5>
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <canvas id="evolucionPresupuestoPersonal" height="120"></canvas>
+        </div>
+    </div>
+
+    <h5 class="mb-3 text-muted mt-4">📊 Pagado vs Ingresos últimos 6 meses</h5>
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <canvas id="comparativoIngresos" height="120"></canvas>
+        </div>
+    </div>
+}
+
+@code {
+    private List<PresupuestoPersonal>? items;
+    private string? errorMsg;
+    private string? successMsg;
+    private bool copiando;
+
+    private int filtroAnio = DateTime.Now.Year;
+    private int filtroMes = DateTime.Now.Month;
+
+    private PresupuestoPersonal? itemParaAvance;
+    private bool mostrarModalAvance;
+    private decimal nuevoMontoAvance;
+    private string? errorAvance;
+
+    private PresupuestoPersonal? itemParaEliminar;
+    private bool mostrarModalEliminar;
+    private string? errorEliminar;
+
+    private List<EvolucionPresupuestoPersonalDto>? evolucion;
+    private List<ComparativoIngresosDto>? comparativo;
+    private bool graficoListo;
+
+    private static string NombreMes(int m) =>
+        m switch
+        {
+            1 => "Enero", 2 => "Febrero", 3 => "Marzo",
+            4 => "Abril", 5 => "Mayo", 6 => "Junio",
+            7 => "Julio", 8 => "Agosto", 9 => "Septiembre",
+            10 => "Octubre", 11 => "Noviembre", 12 => "Diciembre",
+            _ => "?"
+        };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await Service.AsegurarTablaAsync();
+            await Cargar();
+            evolucion = await Service.GetEvolucionMensualAsync();
+            comparativo = await Service.GetComparativoIngresosMensualAsync();
+            graficoListo = true;
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"Error al cargar: {ex.Message}";
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (graficoListo)
+        {
+            graficoListo = false;
+            await RenderizarGrafico();
+        }
+    }
+
+    private async Task RenderizarGrafico()
+    {
+        if (evolucion is null || evolucion.Count == 0) return;
+
+        var labels = evolucion.Select(e => $"{NombreMes(e.Mes)} {e.Anio}").ToArray();
+        var objetivo = evolucion.Select(e => (double)e.TotalObjetivo).ToArray();
+        var actual = evolucion.Select(e => (double)e.TotalActual).ToArray();
+
+        await JS.InvokeVoidAsync("sagfCharts.crearEvolucion", "evolucionPresupuestoPersonal", labels, objetivo, actual);
+
+        if (comparativo is not null && comparativo.Count > 0)
+        {
+            var labelsComparativo = comparativo.Select(c => $"{NombreMes(c.Mes)} {c.Anio}").ToArray();
+            var pagado = comparativo.Select(c => (double)c.TotalPagado).ToArray();
+            var ingresos = comparativo.Select(c => (double)c.TotalIngresos).ToArray();
+
+            await JS.InvokeVoidAsync("sagfCharts.crearIngresosVsPagado", "comparativoIngresos", labelsComparativo, pagado, ingresos);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await JS.InvokeVoidAsync("sagfCharts.destruir", "evolucionPresupuestoPersonal");
+        await JS.InvokeVoidAsync("sagfCharts.destruir", "comparativoIngresos");
+    }
+
+    private async Task Cargar()
+    {
+        errorMsg = null;
+        successMsg = null;
+        items = await Service.GetAllByUserAsync(filtroAnio, filtroMes > 0 ? filtroMes : null);
+    }
+
+    private async Task CopiarMesAnterior()
+    {
+        copiando = true;
+        errorMsg = null;
+        successMsg = null;
+
+        try
+        {
+            var copiados = await Service.CopiarDelMesAnteriorAsync(filtroAnio, filtroMes > 0 ? filtroMes : DateTime.Now.Month);
+            if (copiados > 0)
+            {
+                successMsg = $"Se copiaron {copiados} presupuesto(s) del mes anterior.";
+                await Cargar();
+            }
+            else
+            {
+                var anioAnterior = filtroMes == 1 ? filtroAnio - 1 : filtroAnio;
+                var mesAnterior = filtroMes == 1 ? 12 : filtroMes - 1;
+                if (filtroMes == 0)
+                {
+                    errorMsg = "No hay presupuestos del mes anterior para copiar, o ya existen todos en el mes actual.";
+                }
+                else
+                {
+                    errorMsg = $"No hay presupuestos de {NombreMes(mesAnterior)} {anioAnterior} para copiar, o ya existen todos en {NombreMes(filtroMes)} {filtroAnio}.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"Error al copiar: {ex.Message}";
+        }
+        finally
+        {
+            copiando = false;
+        }
+    }
+
+    private void Nuevo() => Nav.NavigateTo("/presupuesto-personal/nuevo");
+    private void Editar(int id) => Nav.NavigateTo($"/presupuesto-personal/editar/{id}");
+
+    private void Avance(PresupuestoPersonal p)
+    {
+        itemParaAvance = p;
+        nuevoMontoAvance = p.MontoActual;
+        errorAvance = null;
+        mostrarModalAvance = true;
+    }
+
+    private void CerrarModalAvance()
+    {
+        mostrarModalAvance = false;
+        itemParaAvance = null;
+    }
+
+    private async Task GuardarAvance()
+    {
+        if (nuevoMontoAvance < 0)
+        {
+            errorAvance = "El monto no puede ser negativo.";
+            return;
+        }
+
+        if (itemParaAvance is null) return;
+
+        try
+        {
+            await Service.RegistrarAvanceAsync(itemParaAvance.Id, nuevoMontoAvance);
+            items = await Service.GetAllByUserAsync(filtroAnio, filtroMes > 0 ? filtroMes : null);
+            CerrarModalAvance();
+        }
+        catch (Exception ex)
+        {
+            errorAvance = ex.Message;
+        }
+    }
+
+    private void ConfirmarEliminar(PresupuestoPersonal p)
+    {
+        itemParaEliminar = p;
+        errorEliminar = null;
+        mostrarModalEliminar = true;
+    }
+
+    private void CerrarModalEliminar()
+    {
+        mostrarModalEliminar = false;
+        itemParaEliminar = null;
+    }
+
+    private async Task Eliminar()
+    {
+        if (itemParaEliminar is null) return;
+
+        try
+        {
+            var ok = await Service.EliminarAsync(itemParaEliminar.Id);
+            if (!ok)
+            {
+                errorEliminar = "No se pudo eliminar el presupuesto.";
+                return;
+            }
+
+            items = await Service.GetAllByUserAsync(filtroAnio, filtroMes > 0 ? filtroMes : null);
+            CerrarModalEliminar();
+        }
+        catch (Exception ex)
+        {
+            errorEliminar = ex.Message;
+        }
+    }
+}
