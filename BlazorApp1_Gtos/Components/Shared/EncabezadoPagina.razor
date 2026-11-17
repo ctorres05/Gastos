@@ -1,0 +1,27 @@
+@* Encabezado común a todas las pantallas: título, descripción y acciones a la derecha. *@
+
+<header class="ui-head">
+    <div class="ui-head-texto">
+        @if (!string.IsNullOrEmpty(VolverA))
+        {
+            <a class="ui-volver" href="@VolverA"><i class="bi bi-arrow-left" aria-hidden="true"></i> @VolverTexto</a>
+        }
+        <h1 class="ui-title">@Titulo</h1>
+        @if (!string.IsNullOrEmpty(Descripcion))
+        {
+            <p class="ui-lead">@Descripcion</p>
+        }
+    </div>
+    @if (ChildContent is not null)
+    {
+        <div class="ui-head-acciones">@ChildContent</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public string? Descripcion { get; set; }
+    [Parameter] public string? VolverA { get; set; }
+    [Parameter] public string VolverTexto { get; set; } = "Volver";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

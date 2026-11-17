@@ -1,0 +1,111 @@
+/* Solo lo propio de esta pantalla; lo común está en wwwroot/app.css (ui-*). */
+
+.seg-grid {
+    display: grid;
+    grid-template-columns: minmax(240px, 300px) 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+/* ── Panel de conceptos ─────────────────── */
+.seg-conceptos {
+    position: sticky;
+    top: 4.75rem;
+    max-height: calc(100vh - 6rem);
+    overflow-y: auto;
+}
+
+.seg-buscar {
+    margin: .25rem 0 1rem;
+}
+
+.seg-grupo + .seg-grupo {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--ui-linea);
+}
+
+.seg-grupo-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+.seg-grupo-acciones {
+    display: flex;
+    gap: .125rem;
+}
+
+.seg-lista {
+    list-style: none;
+    margin: .5rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+.seg-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .3rem .7rem;
+    border: 1px solid var(--ui-linea);
+    border-radius: 999px;
+    font-size: .875rem;
+    cursor: pointer;
+    user-select: none;
+    background: var(--ui-superficie);
+}
+
+.seg-chip input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.seg-chip:hover {
+    border-color: #94a3b8;
+}
+
+.seg-chip.marcado {
+    background: var(--ui-acento-suave);
+    border-color: #93c5fd;
+    color: var(--ui-acento);
+    font-weight: 500;
+}
+
+.seg-chip:focus-within {
+    outline: 2px solid var(--ui-acento);
+    outline-offset: 2px;
+}
+
+/* ── Resumen ────────────────────────────── */
+.seg-frase {
+    font-size: 1.25rem;
+    line-height: 1.45;
+    margin: 0 0 .5rem;
+    max-width: 52ch;
+}
+
+.seg-dif {
+    font-weight: 600;
+    margin: 0 0 .5rem;
+}
+
+.seg-nota-tabla {
+    padding: 0 1.25rem 1rem;
+}
+
+@media (max-width: 900px) {
+    .seg-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .seg-conceptos {
+        position: static;
+        max-height: none;
+    }
+}

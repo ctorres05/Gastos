@@ -1,3 +1,18 @@
+// Estilo común de todos los gráficos: misma tipografía y colores neutros que la app.
+// Los lienzos viven en contenedores con alto fijo (.ui-grafico), por eso no se mantiene la proporción.
+if (window.Chart) {
+    Chart.defaults.font.family = "'Public Sans', system-ui, sans-serif";
+    Chart.defaults.color = '#64748b';
+    Chart.defaults.borderColor = '#e2e8f0';
+    Chart.defaults.maintainAspectRatio = false;
+    Chart.defaults.plugins.legend.labels.boxWidth = 12;
+    Chart.defaults.plugins.legend.labels.boxHeight = 12;
+    Chart.defaults.plugins.tooltip.backgroundColor = '#1e293b';
+    Chart.defaults.plugins.tooltip.padding = 10;
+    Chart.defaults.plugins.tooltip.cornerRadius = 6;
+    Chart.defaults.elements.bar.borderRadius = 4;
+}
+
 window.sagfCharts = {
     instancias: {},
 
@@ -17,15 +32,15 @@ window.sagfCharts = {
                     {
                         label: 'Ingresos',
                         data: ingresosData,
-                        backgroundColor: 'rgba(25, 135, 84, 0.7)',
-                        borderColor: 'rgba(25, 135, 84, 1)',
+                        backgroundColor: '#15803d',
+                        borderColor: '#15803d',
                         borderWidth: 1
                     },
                     {
                         label: 'Egresos',
                         data: egresosData,
-                        backgroundColor: 'rgba(220, 53, 69, 0.7)',
-                        borderColor: 'rgba(220, 53, 69, 1)',
+                        backgroundColor: '#1e40af',
+                        borderColor: '#1e40af',
                         borderWidth: 1
                     }
                 ]
@@ -113,22 +128,22 @@ window.sagfCharts = {
                     {
                         label: 'Objetivo',
                         data: objetivoData,
-                        borderColor: '#0d6efd',
-                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        borderColor: '#1e40af',
+                        backgroundColor: 'rgba(30, 64, 175, 0.08)',
                         borderWidth: 2,
                         pointRadius: 4,
-                        pointBackgroundColor: '#0d6efd',
+                        pointBackgroundColor: '#1e40af',
                         tension: 0.3,
                         fill: false
                     },
                     {
                         label: 'Actual',
                         data: actualData,
-                        borderColor: '#198754',
-                        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                        borderColor: '#15803d',
+                        backgroundColor: 'rgba(21, 128, 61, 0.08)',
                         borderWidth: 2,
                         pointRadius: 4,
-                        pointBackgroundColor: '#198754',
+                        pointBackgroundColor: '#15803d',
                         tension: 0.3,
                         fill: true
                     }
@@ -177,15 +192,15 @@ window.sagfCharts = {
                     {
                         label: 'Pagado',
                         data: pagadoData,
-                        backgroundColor: 'rgba(13, 110, 253, 0.7)',
-                        borderColor: 'rgba(13, 110, 253, 1)',
+                        backgroundColor: '#1e40af',
+                        borderColor: '#1e40af',
                         borderWidth: 1
                     },
                     {
                         label: 'Ingresos',
                         data: ingresosData,
-                        backgroundColor: 'rgba(25, 135, 84, 0.7)',
-                        borderColor: 'rgba(25, 135, 84, 1)',
+                        backgroundColor: '#15803d',
+                        borderColor: '#15803d',
                         borderWidth: 1
                     }
                 ]
@@ -217,6 +232,7 @@ window.sagfCharts = {
         });
     },
 
+    // Seguimiento: barras = gastado (rojas si superan el presupuesto), línea escalonada = presupuestado.
     crearSeguimiento: function (canvasId, labels, presupuestadoData, gastadoData) {
         if (this.instancias[canvasId]) {
             this.instancias[canvasId].destroy();
@@ -225,56 +241,61 @@ window.sagfCharts = {
         const ctx = document.getElementById(canvasId);
         if (!ctx) return;
 
+        const azul = '#1e40af', rojo = '#be123c', gris = '#94a3b8';
+        const colores = gastadoData.map((g, i) => g > presupuestadoData[i] && presupuestadoData[i] > 0 ? rojo : azul);
+        const pesos = v => '$ ' + v.toLocaleString('es-AR', { maximumFractionDigits: 0 });
+
         this.instancias[canvasId] = new Chart(ctx, {
-            type: 'line',
             data: {
                 labels: labels,
                 datasets: [
                     {
+                        type: 'line',
                         label: 'Presupuestado',
                         data: presupuestadoData,
-                        borderColor: '#198754',
-                        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                        borderColor: gris,
                         borderWidth: 2,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#198754',
-                        tension: 0.3,
-                        fill: false
+                        borderDash: [6, 4],
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        stepped: 'middle',
+                        fill: false,
+                        order: 0
                     },
                     {
+                        type: 'bar',
                         label: 'Gastado',
                         data: gastadoData,
-                        borderColor: '#0d6efd',
-                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
-                        borderWidth: 2,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#0d6efd',
-                        tension: 0.3,
-                        fill: false
+                        backgroundColor: colores,
+                        borderRadius: 4,
+                        maxBarThickness: 48,
+                        order: 1
                     }
                 ]
             },
             options: {
                 responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { position: 'top' },
+                    legend: {
+                        position: 'bottom',
+                        align: 'start',
+                        labels: { boxWidth: 12, boxHeight: 12, color: '#475569' }
+                    },
                     tooltip: {
                         callbacks: {
-                            label: function (context) {
-                                return context.dataset.label + ': $' +
-                                    context.parsed.y.toLocaleString('es-AR', { minimumFractionDigits: 2 });
-                            }
+                            label: c => c.dataset.label + ': ' + pesos(c.parsed.y)
                         }
                     }
                 },
                 scales: {
+                    x: { grid: { display: false }, ticks: { color: '#475569' } },
                     y: {
                         beginAtZero: true,
-                        ticks: {
-                            callback: function (value) {
-                                return '$' + value.toLocaleString('es-AR');
-                            }
-                        }
+                        border: { display: false },
+                        grid: { color: '#e2e8f0' },
+                        ticks: { color: '#64748b', callback: v => pesos(v) }
                     }
                 }
             }

@@ -1,0 +1,41 @@
+@* Navegación ‹ Noviembre 2026 › usada en todas las pantallas que trabajan por mes (o por año con SoloAnio). *@
+
+<nav class="ui-periodo" aria-label="@(SoloAnio ? "Cambiar de año" : "Cambiar de mes")">
+    <button type="button" class="ui-periodo-btn" @onclick="() => Mover(-1)"
+            aria-label="@(SoloAnio ? "Año anterior" : "Mes anterior")">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+    </button>
+    <span class="ui-periodo-nombre" aria-live="polite">@(SoloAnio ? Anio.ToString() : Formato.Periodo(Mes, Anio))</span>
+    <button type="button" class="ui-periodo-btn" @onclick="() => Mover(1)"
+            aria-label="@(SoloAnio ? "Año siguiente" : "Mes siguiente")">
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+    </button>
+    @if (!EsActual)
+    {
+        <button type="button" class="btn btn-link btn-sm ui-periodo-hoy" @onclick="IrAlActual">
+            @(SoloAnio ? "Este año" : "Este mes")
+        </button>
+    }
+</nav>
+
+@code {
+    [Parameter] public int Mes { get; set; } = DateTime.Now.Month;
+    [Parameter] public int Anio { get; set; } = DateTime.Now.Year;
+    [Parameter] public bool SoloAnio { get; set; }
+
+    /// <summary>Se dispara con el nuevo período (Mes, Anio) cuando el usuario lo cambia.</summary>
+    [Parameter] public EventCallback<(int Mes, int Anio)> Cambio { get; set; }
+
+    private bool EsActual => Anio == DateTime.Now.Year && (SoloAnio || Mes == DateTime.Now.Month);
+
+    private Task Mover(int paso)
+    {
+        if (SoloAnio)
+            return Cambio.InvokeAsync((Mes, Anio + paso));
+
+        var fecha = new DateTime(Anio, Mes, 1).AddMonths(paso);
+        return Cambio.InvokeAsync((fecha.Month, fecha.Year));
+    }
+
+    private Task IrAlActual() => Cambio.InvokeAsync((DateTime.Now.Month, DateTime.Now.Year));
+}

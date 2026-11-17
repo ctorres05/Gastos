@@ -1,179 +1,73 @@
-# SAGF - Sistema de Administración de Gastos Familiares
+# SAGF â€” Sistema de AdministraciÃ³n de Gastos Familiares
 
-## ?? Inicio Rápido
+AplicaciÃ³n web para planificar el presupuesto mensual de la familia, cargar ingresos y egresos y ver reportes de previsto contra real.
 
-### ? SIMPLEMENTE EJECUTA
+**Stack:** Blazor Web App (Interactive Server, .NET 9) Â· EF Core 9 Â· PostgreSQL (Neon) Â· ASP.NET Identity + Google OAuth Â· Chart.js Â· Google Cloud Run.
 
-**Un solo archivo para TODO:**
-```cmd
-SAGF.bat
-```
-
-Haz doble clic y selecciona lo que quieres hacer:
-
-1. **Iniciar** - Inicia rápido
-2. **Iniciar con Setup Completo** - Primera vez
-3. **Compilar** - Solo compila
-4. **Limpiar** - Limpia temporales
-5. **Restaurar Dependencias** - Restaura paquetes
-6. **Ver Estado** - Verifica todo
-7. **Configurar HTTPS** - Genera certificado
-8. **Abrir Navegador** - Abre la app
-0. **Salir**
+> GuÃ­a completa para entender y modificar la app sin leer el cÃ³digo: **[docclaude.md](docclaude.md)** (modelo de datos, servicios, catÃ¡logo de pantallas, sistema visual, reglas de negocio, deuda tÃ©cnica).
 
 ---
 
-## ?? Migración desde Otra Máquina
+## Requisitos
 
-Si el proyecto estaba en otra máquina y lo moviste a `C:\Proyectos NET\GastosCT\BlazorApp1_Gtos`:
+- .NET 9 SDK
+- Una base PostgreSQL: local (`Host=localhost;Database=sagf;Username=postgres;Password=postgres`) o Neon.
+- Navegador moderno. La app carga Chart.js, la fuente Public Sans y Bootstrap Icons desde internet.
 
-### ? Lo que se hizo automáticamente:
-- ? Detectamos la nueva ruta
-- ? Actualizamos los scripts batch
-- ? Verificamos el certificado HTTPS
-- ? Validamos la base de datos
+## Configurar la base
 
-### ?? Solo necesitas ejecutar:
+Crear `BlazorApp1_Gtos/appsettings.Development.json` (estÃ¡ ignorado por git):
 
-```cmd
-INICIAR.bat
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=...;Port=5432;Database=...;Username=...;Password=...;SSL Mode=Require;"
+  }
+}
 ```
 
-O si es la primera vez en esta máquina:
+UsÃ¡ el formato `clave=valor`. La cadena `postgresql://...` que muestra Neon no funciona tal cual: hay que convertirla.
 
-```cmd
-IniciarSAGF_Setup.bat
-```
+La primera vez la app crea las tablas sola (`EnsureCreated`). No hay migraciones de EF.
 
-### ?? Rutas Actualizadas:
-
-| Antes | Ahora |
-|-------|-------|
-| `D:\Programas\GastosCT\BlazorApp1_Gtos` | `C:\Proyectos NET\GastosCT\BlazorApp1_Gtos` |
-| Target: .NET 10.0 | Target: .NET 9.0 |
-
----
-
-- **.NET 9 SDK** - [Descargar](https://dotnet.microsoft.com/download)
-- **Visual Studio 2022+** o **VS Code**
-- Navegador web moderno
-
----
-
-## ?? Acceso a la Aplicación
-
-- **URL Principal:** https://localhost:7120
-- **URL Alternativa (HTTP):** http://localhost:5289
-
----
-
-## ?? Solución de Problemas
-
-### Error: "La conexión no es privada"
-
-**Solución:**
-
-1. Ejecuta como **Administrador**:
-   ```powershell
-   dotnet dev-certs https --trust
-   ```
-
-2. O ejecuta:
-   ```cmd
-   ConfigurarHTTPS.bat
-   ```
-
-3. Limpia el navegador:
-   - Borra caché y cookies de `localhost:7120`
-   - Cierra todas las pestañas abiertas de la aplicación
-   - Reinicia el navegador
-
-4. Si persiste, ejecuta:
-   ```powershell
-   dotnet dev-certs https --clean
-   dotnet dev-certs https --trust
-   ```
-
-### Error: "Puerto ya en uso"
-
-El puerto 7120 o 5289 ya está ocupado:
-
-```powershell
-# Busca qué proceso usa el puerto
-netstat -ano | findstr :7120
-netstat -ano | findstr :5289
-
-# Mata el proceso (reemplaza PID)
-taskkill /PID <PID> /F
-```
-
-### Error: "Base de datos no encontrada"
+## Ejecutar
 
 ```bash
-dotnet ef database update
+cd BlazorApp1_Gtos          # carpeta del proyecto .NET
+dotnet run --launch-profile https
 ```
 
-### Build Failure
+AbrÃ­ https://localhost:7120 (o http://localhost:5289 con `dotnet run`).
 
-Limpia y reconstruye:
-```bash
-dotnet clean
-dotnet build
-```
+TambiÃ©n podÃ©s usar los scripts de esta carpeta:
 
----
+| Script | Uso |
+|---|---|
+| `INICIAR.bat` | Inicia la app y abre el navegador. |
+| `SAGF.bat` | MenÃº: iniciar, setup completo la primera vez, compilar, limpiar, certificado HTTPS. |
+| `run.bat` | `dotnet run`, o `build` / `clean` / `restore`. |
+| `ConfigurarHTTPS.bat` | ConfÃ­a el certificado de desarrollo (ejecutar como administrador). |
 
-## ?? Estructura del Proyecto
+## Problemas comunes
 
-```
-BlazorApp1_Gtos/
-??? Components/          # Componentes Blazor (UI)
-??? Data/               # Contexto de base de datos
-??? Models/             # Modelos de datos
-??? Services/           # Lógica de negocio
-??? Controllers/        # API controllers
-??? Properties/         # Configuración de ejecución
-??? appsettings.json    # Configuración
-??? Program.cs          # Punto de entrada
-```
+| SÃ­ntoma | SoluciÃ³n |
+|---|---|
+| "La conexiÃ³n no es privada" | `dotnet dev-certs https --trust` (o `ConfigurarHTTPS.bat` como administrador). |
+| `Failed to connect to 127.0.0.1:5432` | No hay PostgreSQL local corriendo: inicialo o configurÃ¡ Neon en `appsettings.Development.json`. |
+| "El archivo se ha bloqueado por: BlazorApp1_Gtos" al compilar | Ya hay una instancia corriendo: detenela con `Ctrl+C` o `Get-Process BlazorApp1_Gtos \| Stop-Process`. |
+| `'.\sagf.bat' no se reconoce` | Los `.bat` estÃ¡n en esta carpeta, no en la del proyecto: `..\SAGF.bat`. |
+| Advertencias `RZ10012` al compilar | Son conocidas y no afectan el funcionamiento. |
 
----
+## Deploy
 
-## ??? Comandos Útiles
+Google Cloud Run + Neon: ver [docs/DEPLOY_Gastos_Cloud.md](docs/DEPLOY_Gastos_Cloud.md). Los secretos (connection string, Google OAuth) van como variables de entorno del servicio, nunca en `appsettings.json`.
 
-```bash
-# Desarrollar
-dotnet run
+## DocumentaciÃ³n
 
-# Compilar
-dotnet build
-
-# Tests
-dotnet test
-
-# Publicar
-dotnet publish -c Release
-
-# Migraciones
-dotnet ef migrations add NombreMigracion
-dotnet ef database update
-dotnet ef database drop
-```
-
----
-
-## ?? Autenticación
-
-La aplicación soporta:
-- Autenticación local (Usuario/Contraseña)
-- Google OAuth (si está configurado)
-
----
-
-## ?? Soporte
-
-Para reportar problemas, visita: https://github.com/ctorres05/Gastos
-
----
-
-**Última actualización:** Junio 2026
+| Archivo | Para quÃ© |
+|---|---|
+| [docclaude.md](docclaude.md) | GuÃ­a tÃ©cnica completa (empezar por acÃ¡). |
+| [CLAUDE.md](CLAUDE.md) | Reglas cortas para agentes de IA. |
+| [docs/CASOS_DE_USO.md](docs/CASOS_DE_USO.md) | Casos de uso CU-01 a CU-25. |
+| [docs/MejorasCU.md](docs/MejorasCU.md) | Mejoras pendientes. |
+| [Documentacion/](Documentacion/) | Especificaciones, modelo de datos, casos de prueba y planificaciÃ³n. |

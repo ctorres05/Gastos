@@ -227,12 +227,11 @@ if exist "BlazorApp1_Gtos.csproj" (
 )
 echo.
 
-echo [4] Base de datos:
-if exist "sagf.db" (
-    echo [OK] Base de datos encontrada
-    dir sagf.db
+echo [4] Base de datos (PostgreSQL):
+if exist "appsettings.Development.json" (
+    echo [OK] Connection string en appsettings.Development.json
 ) else (
-    echo [!] BD no encontrada (se creara al iniciar)
+    echo [!] Sin appsettings.Development.json: se usara PostgreSQL local en localhost:5432
 )
 echo.
 

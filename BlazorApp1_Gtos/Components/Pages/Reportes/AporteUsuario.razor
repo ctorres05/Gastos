@@ -5,126 +5,95 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<PageTitle>Aporte por Usuario</PageTitle>
+<PageTitle>Aporte por usuario</PageTitle>
 
-<h3 class="mb-3">Aporte por Usuario</h3>
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Aporte por usuario" Descripcion="Cuánto ingresó y cuánto gastó cada integrante en el mes, según lo que cargó.">
+        <SelectorPeriodo Mes="mes" Anio="anio" Cambio="CambiarPeriodo" />
+    </EncabezadoPagina>
 
-<div class="row mb-3 align-items-end">
-    <div class="col-md-3">
-        <label class="form-label">Mes</label>
-        <select class="form-select" @bind="mesSeleccionado">
-            @for (int m = 1; m <= 12; m++)
-            {
-                var mm = m;
-                <option value="@mm">@NombreMes(mm)</option>
-            }
-        </select>
-    </div>
-    <div class="col-md-3">
-        <label class="form-label">Año</label>
-        <select class="form-select" @bind="anioSeleccionado">
-            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
-            {
-                <option value="@a">@a</option>
-            }
-        </select>
-    </div>
-    <div class="col-md-3">
-        <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Aportes</button>
-    </div>
-</div>
-
-@if (cargando)
-{
-    <p>Cargando...</p>
-}
-else if (aportes is null)
-{
-    <div class="alert alert-info">Seleccioná un período y hacé click en "Ver Aportes".</div>
-}
-else if (!aportes.Any())
-{
-    <div class="alert alert-warning">No hay movimientos registrados en @NombreMes(mesSeleccionado) @anioSeleccionado.</div>
-}
-else
-{
-    <!-- Gráfico -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-dark text-white">📊 Ingresos vs Egresos por Usuario</div>
-        <div class="card-body">
-            <canvas id="graficoUsuarios" height="100"></canvas>
-        </div>
-    </div>
-
-    <!-- Tarjetas por usuario -->
-    @foreach (var usuario in usuarios)
+    @if (aportes is null)
     {
-        var ingresosUsuario = aportes.Where(a => a.UsuarioNombre == usuario && a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total);
-        var egresosUsuario  = aportes.Where(a => a.UsuarioNombre == usuario && a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total);
-        var movimientos     = aportes.Where(a => a.UsuarioNombre == usuario).Sum(a => a.CantidadMovimientos);
-        var neto            = ingresosUsuario - egresosUsuario;
+        <p class="ui-muted">Cargando aportes…</p>
+    }
+    else if (!aportes.Any())
+    {
+        <EstadoVacio Icono="people" Mensaje="@($"No hay movimientos registrados en {Formato.Periodo(mes, anio)}.")" />
+    }
+    else
+    {
+        var totIng = aportes.Where(a => a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total);
+        var totEgr = aportes.Where(a => a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total);
 
-        <div class="card mb-3 shadow-sm">
-            <div class="card-header bg-dark text-white d-flex justify-content-between">
-                <span>👤 @usuario</span>
-                <small>@movimientos movimiento(s)</small>
-            </div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-md-4">
-                        <small class="text-muted d-block">Ingresos registrados</small>
-                        <strong class="text-success fs-5">@ingresosUsuario.ToString("C")</strong>
-                    </div>
-                    <div class="col-md-4">
-                        <small class="text-muted d-block">Egresos registrados</small>
-                        <strong class="text-danger fs-5">@egresosUsuario.ToString("C")</strong>
-                    </div>
-                    <div class="col-md-4">
-                        <small class="text-muted d-block">Neto</small>
-                        <strong class="@(neto >= 0 ? "text-success" : "text-danger") fs-5">@neto.ToString("C")</strong>
-                    </div>
+        <div class="ui-pila ui-cargando @(cargando ? "activo" : "")">
+            <dl class="ui-cifras">
+                <div><dt>Ingresos del mes</dt><dd class="pos">@Formato.Pesos(totIng)</dd></div>
+                <div><dt>Egresos del mes</dt><dd>@Formato.Pesos(totEgr)</dd></div>
+                <div><dt>Balance</dt><dd class="@(totIng - totEgr >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totIng - totEgr)</dd></div>
+            </dl>
+
+            <section class="ui-panel sin-relleno">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Por integrante</h2>
                 </div>
-            </div>
+                <div class="table-responsive">
+                    <table class="ui-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col">Integrante</th>
+                                <th scope="col" class="num">Ingresos</th>
+                                <th scope="col" class="num">Egresos</th>
+                                <th scope="col" class="num">Neto</th>
+                                <th scope="col" class="ui-col-barra">Parte de los egresos</th>
+                                <th scope="col" class="num">Movimientos</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var usuario in usuarios)
+                            {
+                                var ingresos = aportes.Where(a => a.UsuarioNombre == usuario && a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total);
+                                var egresos = aportes.Where(a => a.UsuarioNombre == usuario && a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total);
+                                var movimientos = aportes.Where(a => a.UsuarioNombre == usuario).Sum(a => a.CantidadMovimientos);
+                                var neto = ingresos - egresos;
+                                var parte = totEgr > 0 ? egresos / totEgr * 100 : 0;
+                                <tr>
+                                    <th scope="row">@usuario</th>
+                                    <td class="num pos">@Formato.Pesos(ingresos)</td>
+                                    <td class="num">@Formato.Pesos(egresos)</td>
+                                    <td class="num @(neto >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(neto)</td>
+                                    <td class="ui-col-barra">
+                                        <div class="ui-barra-celda">
+                                            <div class="ui-barra"><div class="ui-barra-relleno" style="width:@parte.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+                                            <span class="ui-barra-pct">@Formato.Porcentaje(parte)</span>
+                                        </div>
+                                    </td>
+                                    <td class="num tenue">@movimientos</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="ui-panel">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Ingresos y egresos por integrante</h2>
+                </div>
+                <div class="ui-grafico">
+                    <canvas id="graficoUsuarios" role="img" aria-label="Gráfico de ingresos y egresos por integrante"></canvas>
+                </div>
+            </section>
         </div>
     }
-
-    <!-- Totales generales -->
-    <div class="card border-dark mt-2">
-        <div class="card-header bg-secondary text-white fw-bold">Totales del Mes</div>
-        <div class="card-body">
-            <div class="row text-center">
-                <div class="col-md-4">
-                    <small class="text-muted d-block">Total Ingresos</small>
-                    <strong class="text-success fs-5">
-                        @aportes.Where(a => a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total).ToString("C")
-                    </strong>
-                </div>
-                <div class="col-md-4">
-                    <small class="text-muted d-block">Total Egresos</small>
-                    <strong class="text-danger fs-5">
-                        @aportes.Where(a => a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total).ToString("C")
-                    </strong>
-                </div>
-                <div class="col-md-4">
-                    @{ var balanceTotal = aportes.Where(a => a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total)
-                                       - aportes.Where(a => a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total); }
-                    <small class="text-muted d-block">Balance General</small>
-                    <strong class="@(balanceTotal >= 0 ? "text-success" : "text-danger") fs-5">
-                        @balanceTotal.ToString("C")
-                    </strong>
-                </div>
-            </div>
-        </div>
-    </div>
-}
+</div>
 
 @code {
     private List<AporteUsuarioDto>? aportes;
     private List<string> usuarios = [];
-    private int mesSeleccionado = DateTime.Now.Month;
-    private int anioSeleccionado = DateTime.Now.Year;
-    private bool cargando = false;
-    private bool graficoListo = false;
+    private int mes = DateTime.Now.Month;
+    private int anio = DateTime.Now.Year;
+    private bool cargando;
+    private bool graficoListo;
 
     protected override async Task OnInitializedAsync() => await Cargar();
 
@@ -137,10 +106,16 @@ else
         }
     }
 
+    private async Task CambiarPeriodo((int Mes, int Anio) periodo)
+    {
+        (mes, anio) = periodo;
+        await Cargar();
+    }
+
     private async Task Cargar()
     {
         cargando = true;
-        aportes = await GastoService.GetAportePorUsuarioAsync(anioSeleccionado, mesSeleccionado);
+        aportes = await GastoService.GetAportePorUsuarioAsync(anio, mes);
         usuarios = aportes.Select(a => a.UsuarioNombre).Distinct().OrderBy(u => u).ToList();
         cargando = false;
         graficoListo = true;
@@ -148,20 +123,27 @@ else
 
     private async Task RenderizarGrafico()
     {
-        if (aportes is null || !aportes.Any()) return;
+        if (aportes is null || !aportes.Any())
+        {
+            await JS.InvokeVoidAsync("sagfCharts.destruir", "graficoUsuarios");
+            return;
+        }
 
-        var labels   = usuarios.ToArray();
+        var labels = usuarios.ToArray();
         var ingresos = usuarios.Select(u => (double)aportes.Where(a => a.UsuarioNombre == u && a.Tipo == TipoConcepto.Ingreso).Sum(a => a.Total)).ToArray();
-        var egresos  = usuarios.Select(u => (double)aportes.Where(a => a.UsuarioNombre == u && a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total)).ToArray();
+        var egresos = usuarios.Select(u => (double)aportes.Where(a => a.UsuarioNombre == u && a.Tipo == TipoConcepto.Egreso).Sum(a => a.Total)).ToArray();
 
         await JS.InvokeVoidAsync("sagfCharts.crearGraficoUsuarios", "graficoUsuarios", labels, ingresos, egresos);
     }
 
     public async ValueTask DisposeAsync()
     {
-        await JS.InvokeVoidAsync("sagfCharts.destruir", "graficoUsuarios");
+        try
+        {
+            await JS.InvokeVoidAsync("sagfCharts.destruir", "graficoUsuarios");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
-
-    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
-        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
 }

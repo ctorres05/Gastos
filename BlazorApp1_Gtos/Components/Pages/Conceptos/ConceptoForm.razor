@@ -6,75 +6,78 @@
 @inject RubroService RubroService
 @inject NavigationManager Nav
 
-<PageTitle>@(Id.HasValue ? "Editar Concepto" : "Nuevo Concepto")</PageTitle>
+<PageTitle>@(Id.HasValue ? "Editar concepto" : "Nuevo concepto")</PageTitle>
 
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white">
-                <h5 class="mb-0">@(Id.HasValue ? "Editar Concepto" : "Nuevo Concepto")</h5>
+<div class="ui-pagina angosta">
+    <EncabezadoPagina Titulo="@(Id.HasValue ? "Editar concepto" : "Nuevo concepto")"
+                      Descripcion="Un concepto es cada ingreso o egreso que se presupuesta y se carga, por ejemplo Supermercado o Sueldo."
+                      VolverA="/conceptos" VolverTexto="Conceptos" />
+
+    <section class="ui-panel">
+        @if (!string.IsNullOrEmpty(errorMsg))
+        {
+            <div class="alert alert-danger" role="alert">@errorMsg</div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar" class="ui-form">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="validation-errors" />
+
+            <div>
+                <label class="form-label" for="concepto-nombre">Nombre<span class="ui-requerido">*</span></label>
+                <InputText id="concepto-nombre" class="form-control" @bind-Value="modelo.Nombre" placeholder="Por ejemplo: Supermercado" />
+                <ValidationMessage For="() => modelo.Nombre" />
             </div>
-            <div class="card-body">
 
-                @if (!string.IsNullOrEmpty(errorMsg))
-                {
-                    <div class="alert alert-danger">@errorMsg</div>
-                }
-
-                <EditForm Model="modelo" OnValidSubmit="Guardar">
-                    <DataAnnotationsValidator />
-                    <ValidationSummary class="text-danger" />
-
-                    <div class="mb-3">
-                        <label class="form-label">Nombre <span class="text-danger">*</span></label>
-                        <InputText class="form-control" @bind-Value="modelo.Nombre" placeholder="Ej: Supermercado" />
-                        <ValidationMessage For="() => modelo.Nombre" />
+            <div>
+                <span class="form-label">Tipo<span class="ui-requerido">*</span></span>
+                <InputRadioGroup @bind-Value="modelo.Tipo">
+                    <div class="ui-form-fila">
+                        <label class="ui-opcion">
+                            <InputRadio Value="TipoConcepto.Egreso" />
+                            <span><strong>Egreso</strong><small>Plata que sale: resta al presupuesto.</small></span>
+                        </label>
+                        <label class="ui-opcion">
+                            <InputRadio Value="TipoConcepto.Ingreso" />
+                            <span><strong>Ingreso</strong><small>Plata que entra: suma al presupuesto.</small></span>
+                        </label>
                     </div>
+                </InputRadioGroup>
+            </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">Tipo <span class="text-danger">*</span></label>
-                        <InputSelect class="form-select" @bind-Value="modelo.Tipo">
-                            <option value="@TipoConcepto.Egreso">Egreso (resta al presupuesto)</option>
-                            <option value="@TipoConcepto.Ingreso">Ingreso (suma al presupuesto)</option>
-                        </InputSelect>
-                    </div>
+            <div>
+                <label class="form-label" for="concepto-desc">Descripción</label>
+                <InputTextArea id="concepto-desc" class="form-control" @bind-Value="modelo.Descripcion" rows="3" placeholder="Opcional" />
+            </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">Descripcion</label>
-                        <InputTextArea class="form-control" @bind-Value="modelo.Descripcion" rows="3"
-                                       placeholder="Descripcion opcional..." />
-                    </div>
-
-                    @if (Id.HasValue && rubrosDisponibles.Any())
-                    {
-                        <div class="mb-3">
-                            <label class="form-label">Rubros</label>
-                            <div class="border rounded p-2" style="max-height:180px;overflow-y:auto">
-                                @foreach (var r in rubrosDisponibles)
-                                {
-                                    <div class="form-check">
-                                        <input class="form-check-input" type="checkbox"
-                                               id="rubro_@r.Id"
-                                               checked="@rubrosSeleccionados.Contains(r.Id)"
-                                               @onchange="e => ToggleRubro(r.Id, (bool)(e.Value ?? false))" />
-                                        <label class="form-check-label" for="rubro_@r.Id">@r.Nombre</label>
-                                    </div>
-                                }
+            @if (Id.HasValue && rubrosDisponibles.Any())
+            {
+                <div>
+                    <span class="form-label">Rubros</span>
+                    <div class="ui-casillas">
+                        @foreach (var r in rubrosDisponibles)
+                        {
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox"
+                                       id="rubro_@r.Id"
+                                       checked="@rubrosSeleccionados.Contains(r.Id)"
+                                       @onchange="e => ToggleRubro(r.Id, (bool)(e.Value ?? false))" />
+                                <label class="form-check-label" for="rubro_@r.Id">@r.Nombre</label>
                             </div>
-                            <small class="text-muted">Selecciona los rubros a los que pertenece este concepto.</small>
-                        </div>
-                    }
-
-                    <div class="d-flex gap-2 justify-content-end">
-                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
-                        <button type="submit" class="btn btn-primary" disabled="@guardando">
-                            @(guardando ? "Guardando..." : "Guardar")
-                        </button>
+                        }
                     </div>
-                </EditForm>
+                    <span class="ui-ayuda">Los rubros agrupan conceptos en los reportes. Un concepto puede estar en varios.</span>
+                </div>
+            }
+
+            <div class="ui-form-acciones">
+                <button type="button" class="btn btn-outline-secondary" @onclick="Cancelar">Cancelar</button>
+                <button type="submit" class="btn btn-primary" disabled="@guardando">
+                    @(guardando ? "Guardando…" : (Id.HasValue ? "Guardar cambios" : "Crear concepto"))
+                </button>
             </div>
-        </div>
-    </div>
+        </EditForm>
+    </section>
 </div>
 
 @code {

@@ -22,8 +22,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Clear();
 });
 
-// Entity Framework Core — PostgreSQL (Neon)
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Host=localhost;Database=sagf;Username=postgres;Password=postgres;SSL Mode=Disable;";
+// Entity Framework Core — PostgreSQL (local en desarrollo, Neon en produccion via env var)
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    connectionString = "Host=localhost;Database=sagf;Username=postgres;Password=postgres;SSL Mode=Disable;";
+}
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
@@ -90,6 +94,21 @@ using (var scope = app.Services.CreateScope())
     // "duplicate key". Reparar secuencias en cada arranque (operacion idempotente).
     if (db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
     {
+        // EnsureCreated() no agrega tablas a una base que ya existe. SeguimientosGastos
+        // se sumó al modelo después de crear la base de Neon, por eso se crea aquí si falta
+        // (operación idempotente).
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "SeguimientosGastos" (
+                "Id" SERIAL PRIMARY KEY,
+                "UsuarioId" TEXT NOT NULL,
+                "ConceptosSeleccionados" TEXT NOT NULL DEFAULT '',
+                "CantidadMeses" INTEGER NOT NULL DEFAULT 6,
+                "FechaActualizacion" TIMESTAMP NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_SeguimientosGastos_UsuarioId
+                ON "SeguimientosGastos" ("UsuarioId");
+            """);
+
         try
         {
             await db.Database.ExecuteSqlRawAsync("""

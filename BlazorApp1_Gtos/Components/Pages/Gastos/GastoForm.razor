@@ -8,105 +8,91 @@
 @inject AuthenticationStateProvider AuthState
 @inject NavigationManager Nav
 
-<PageTitle>@(Id > 0 ? "Editar Gasto" : "Cargar Gasto")</PageTitle>
+<PageTitle>@(Id > 0 ? "Editar gasto" : "Cargar gasto")</PageTitle>
 
-<div class="row justify-content-center">
-    <div class="col-md-7">
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white">
-                <h5 class="mb-0">@(Id > 0 ? "Editar Gasto" : "Cargar Gasto")</h5>
+<div class="ui-pagina angosta">
+    <EncabezadoPagina Titulo="@(Id > 0 ? "Editar gasto" : "Cargar gasto")"
+                      Descripcion="Registrá un ingreso o un egreso. Se suma al presupuesto del mes de la fecha."
+                      VolverA="@($"/gastos?mes={mes}&anio={anio}")" VolverTexto="Gastos" />
+
+    <section class="ui-panel ui-form">
+        @if (!string.IsNullOrEmpty(errorMsg))
+        {
+            <div class="alert alert-danger mb-0" role="alert">@errorMsg</div>
+        }
+        @if (!string.IsNullOrEmpty(advertenciaMsg))
+        {
+            <div class="alert alert-warning mb-0" role="alert">@advertenciaMsg</div>
+        }
+
+        <div>
+            <label class="form-label">Concepto<span class="ui-requerido">*</span></label>
+            <BuscadorSelect TItem="Concepto"
+                            Items="conceptos"
+                            ItemText="@(c => $"{c.Nombre} ({(c.Tipo == TipoConcepto.Ingreso ? "ingreso" : "egreso")})")"
+                            ItemValue="c => c.Id"
+                            @bind-Valor="conceptoId"
+                            OnSeleccionado="OnConceptoCambiado"
+                            Placeholder="Escribí para buscar un concepto" />
+        </div>
+
+        @if (conceptoId > 0 && presupuestoDetalle is not null)
+        {
+            var previsto = presupuestoDetalle.ImportePresupuestado;
+            var saldo = previsto - totalGastado;
+            decimal? pct = previsto > 0 ? totalGastado / previsto * 100 : null;
+
+            <div class="gas-contexto" aria-live="polite">
+                <div class="gas-contexto-texto">
+                    @if (saldo >= 0)
+                    {
+                        <span>Quedan <strong>@Formato.Pesos(saldo)</strong> de @Formato.Pesos(previsto) previstos para este concepto en el mes.</span>
+                    }
+                    else
+                    {
+                        <span class="neg">Este concepto ya superó lo previsto por <strong>@Formato.Pesos(-saldo)</strong> (llevás @Formato.Pesos(totalGastado) de @Formato.Pesos(previsto)).</span>
+                    }
+                </div>
+                <BarraUso Porcentaje="pct" />
             </div>
-            <div class="card-body">
+        }
+        else if (conceptoId > 0 && presupuestoDetalle is null)
+        {
+            <div class="alert alert-warning mb-0" role="alert">
+                Este concepto no tiene importe previsto en el presupuesto del mes.
+            </div>
+        }
 
-                @if (!string.IsNullOrEmpty(errorMsg))
-                {
-                    <div class="alert alert-danger">@errorMsg</div>
-                }
-                @if (!string.IsNullOrEmpty(advertenciaMsg))
-                {
-                    <div class="alert alert-warning">@advertenciaMsg</div>
-                }
-
-                <div class="mb-3">
-                    <label class="form-label">Concepto <span class="text-danger">*</span></label>
-                    <BuscadorSelect TItem="Concepto"
-                                    Items="conceptos"
-                                    ItemText="@(c => $"[{c.Tipo}] {c.Nombre}")"
-                                    ItemValue="c => c.Id"
-                                    @bind-Valor="conceptoId"
-                                    OnSeleccionado="OnConceptoCambiado"
-                                    Placeholder="Escriba para buscar un concepto..." />
-                </div>
-
-                @if (conceptoId > 0 && presupuestoDetalle is not null)
-                {
-                    <div class="card mb-3 border-0 bg-light">
-                        <div class="card-body py-2">
-                            <div class="row text-center">
-                                <div class="col-4">
-                                    <small class="text-muted d-block">Presupuestado</small>
-                                    <strong class="text-primary">@presupuestoDetalle.ImportePresupuestado.ToString("C")</strong>
-                                </div>
-                                <div class="col-4">
-                                    <small class="text-muted d-block">Gastado</small>
-                                    <strong class="@(totalGastado > presupuestoDetalle.ImportePresupuestado ? "text-danger" : "text-success")">
-                                        @totalGastado.ToString("C")
-                                    </strong>
-                                </div>
-                                <div class="col-4">
-                                    <small class="text-muted d-block">Saldo</small>
-                                    @{
-                                        var saldo = presupuestoDetalle.ImportePresupuestado - totalGastado;
-                                    }
-                                    <strong class="@(saldo < 0 ? "text-danger" : "text-success")">
-                                        @saldo.ToString("C")
-                                    </strong>
-                                </div>
-                            </div>
-                            @if (totalGastado > presupuestoDetalle.ImportePresupuestado)
-                            {
-                                <div class="text-center mt-1">
-                                    <span class="badge bg-danger">Supera el presupuesto</span>
-                                </div>
-                            }
-                        </div>
-                    </div>
-                }
-                else if (conceptoId > 0 && presupuestoDetalle is null)
-                {
-                    <div class="alert alert-warning py-2">
-                        Este concepto no tiene importe presupuestado para el periodo seleccionado.
-                    </div>
-                }
-
-                <div class="mb-3">
-                    <label class="form-label">Fecha <span class="text-danger">*</span></label>
-                    <input type="date" class="form-control"
-                           value="@fecha.ToString("yyyy-MM-dd")"
-                           max="@DateTime.Now.ToString("yyyy-MM-dd")"
-                           @onchange="OnFechaCambiada" />
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Importe <span class="text-danger">*</span></label>
-                    <InputDecimal class="form-control" @bind-Value="importe" />
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Descripcion</label>
-                    <input type="text" class="form-control" @bind="descripcion"
-                           placeholder="Opcional..." maxlength="500" />
-                </div>
-
-                <div class="d-flex gap-2 justify-content-end mt-3">
-                    <button class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
-                    <button class="btn btn-primary" @onclick="Guardar" disabled="@guardando">
-                        @(guardando ? "Guardando..." : "Guardar")
-                    </button>
+        <div class="ui-form-fila">
+            <div>
+                <label class="form-label" for="gas-fecha">Fecha<span class="ui-requerido">*</span></label>
+                <input id="gas-fecha" type="date" class="form-control"
+                       value="@fecha.ToString("yyyy-MM-dd")"
+                       max="@DateTime.Now.ToString("yyyy-MM-dd")"
+                       @onchange="OnFechaCambiada" />
+            </div>
+            <div>
+                <label class="form-label" for="gas-importe">Importe<span class="ui-requerido">*</span></label>
+                <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <InputDecimal id="gas-importe" class="form-control text-end" @bind-Value="importe" />
                 </div>
             </div>
         </div>
-    </div>
+
+        <div>
+            <label class="form-label" for="gas-desc">Descripción</label>
+            <input id="gas-desc" type="text" class="form-control" @bind="descripcion"
+                   placeholder="Opcional, por ejemplo: compra del mes" maxlength="500" />
+        </div>
+
+        <div class="ui-form-acciones">
+            <button type="button" class="btn btn-outline-secondary" @onclick="Cancelar">Cancelar</button>
+            <button type="button" class="btn btn-primary" @onclick="Guardar" disabled="@guardando">
+                @(guardando ? "Guardando…" : (Id > 0 ? "Guardar cambios" : "Guardar gasto"))
+            </button>
+        </div>
+    </section>
 </div>
 
 @code {

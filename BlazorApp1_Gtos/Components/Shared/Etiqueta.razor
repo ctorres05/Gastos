@@ -1,0 +1,7 @@
+@* Etiqueta de tipo de concepto: Ingreso (verde) o Egreso (azul). *@
+
+<span class="ui-etiqueta @(Tipo == TipoConcepto.Ingreso ? "ingreso" : "egreso")">@(Tipo == TipoConcepto.Ingreso ? "Ingreso" : "Egreso")</span>
+
+@code {
+    [Parameter] public TipoConcepto Tipo { get; set; }
+}

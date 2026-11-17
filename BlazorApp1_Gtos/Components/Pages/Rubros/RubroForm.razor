@@ -5,46 +5,42 @@
 @inject RubroService RubroService
 @inject NavigationManager Nav
 
-<PageTitle>@(Id.HasValue ? "Editar Rubro" : "Nuevo Rubro")</PageTitle>
+<PageTitle>@(Id.HasValue ? "Editar rubro" : "Nuevo rubro")</PageTitle>
 
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white">
-                <h5 class="mb-0">@(Id.HasValue ? "Editar Rubro" : "Nuevo Rubro")</h5>
+<div class="ui-pagina angosta">
+    <EncabezadoPagina Titulo="@(Id.HasValue ? "Editar rubro" : "Nuevo rubro")"
+                      Descripcion="Después de crearlo, asignale conceptos desde el listado de rubros."
+                      VolverA="/rubros" VolverTexto="Rubros" />
+
+    <section class="ui-panel">
+        @if (!string.IsNullOrWhiteSpace(errorMsg))
+        {
+            <div class="alert alert-danger" role="alert">@errorMsg</div>
+        }
+
+        <EditForm Model="modelo" OnValidSubmit="Guardar" class="ui-form">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="validation-errors" />
+
+            <div>
+                <label class="form-label" for="rubro-nombre">Nombre<span class="ui-requerido">*</span></label>
+                <InputText id="rubro-nombre" class="form-control" @bind-Value="modelo.Nombre" placeholder="Por ejemplo: Servicios fijos" />
+                <ValidationMessage For="() => modelo.Nombre" />
             </div>
-            <div class="card-body">
-                @if (!string.IsNullOrWhiteSpace(errorMsg))
-                {
-                    <div class="alert alert-danger">@errorMsg</div>
-                }
 
-                <EditForm Model="modelo" OnValidSubmit="Guardar">
-                    <DataAnnotationsValidator />
-                    <ValidationSummary class="text-danger" />
-
-                    <div class="mb-3">
-                        <label class="form-label">Nombre <span class="text-danger">*</span></label>
-                        <InputText class="form-control" @bind-Value="modelo.Nombre" placeholder="Ej: Servicios Fijos" />
-                        <ValidationMessage For="() => modelo.Nombre" />
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">Descripcion</label>
-                        <InputTextArea class="form-control" @bind-Value="modelo.Descripcion" rows="3"
-                                       placeholder="Descripcion opcional..." />
-                    </div>
-
-                    <div class="d-flex justify-content-end gap-2">
-                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
-                        <button type="submit" class="btn btn-primary" disabled="@guardando">
-                            @(guardando ? "Guardando..." : "Guardar")
-                        </button>
-                    </div>
-                </EditForm>
+            <div>
+                <label class="form-label" for="rubro-desc">Descripción</label>
+                <InputTextArea id="rubro-desc" class="form-control" @bind-Value="modelo.Descripcion" rows="3" placeholder="Opcional" />
             </div>
-        </div>
-    </div>
+
+            <div class="ui-form-acciones">
+                <button type="button" class="btn btn-outline-secondary" @onclick="Cancelar">Cancelar</button>
+                <button type="submit" class="btn btn-primary" disabled="@guardando">
+                    @(guardando ? "Guardando…" : (Id.HasValue ? "Guardar cambios" : "Crear rubro"))
+                </button>
+            </div>
+        </EditForm>
+    </section>
 </div>
 
 @code {

@@ -1,0 +1,106 @@
+/* Solo lo propio de esta pantalla; lo común está en wwwroot/app.css (ui-*). */
+
+.mov {
+    max-width: 960px;
+}
+
+.mov-cifras {
+    margin-bottom: 1.5rem;
+}
+
+/* ── Movimientos agrupados por día ──────── */
+.mov-dia + .mov-dia {
+    margin-top: 1.5rem;
+}
+
+.mov-dia-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0 .75rem .375rem;
+}
+
+.mov-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--ui-superficie);
+    border: 1px solid var(--ui-linea);
+    border-radius: var(--ui-radio);
+    overflow: hidden;
+}
+
+.mov-item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: .7rem .75rem .7rem 1rem;
+}
+
+.mov-item + .mov-item {
+    border-top: 1px solid var(--ui-linea);
+}
+
+.mov-item:hover {
+    background: var(--ui-hundido);
+}
+
+.mov-item-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mov-concepto {
+    font-weight: 600;
+}
+
+.mov-detalle {
+    font-size: .825rem;
+    color: var(--ui-suave);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mov-importe {
+    font-weight: 600;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Las acciones se atenúan hasta que el puntero o el foco llegan a la fila. */
+.mov-acciones {
+    display: flex;
+    gap: .125rem;
+    opacity: .35;
+    transition: opacity .15s;
+}
+
+.mov-item:hover .mov-acciones,
+.mov-item:focus-within .mov-acciones {
+    opacity: 1;
+}
+
+@media (max-width: 576px) {
+    .mov-item {
+        grid-template-columns: 1fr auto;
+        gap: .25rem .75rem;
+    }
+
+    .mov-acciones {
+        grid-column: 1 / -1;
+        opacity: 1;
+        margin-left: -.45rem;
+    }
+}
+
+@media (hover: none) {
+    .mov-acciones { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mov-acciones { transition: none; }
+}

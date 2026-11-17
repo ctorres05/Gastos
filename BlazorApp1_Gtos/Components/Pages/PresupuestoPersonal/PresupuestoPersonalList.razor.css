@@ -1,0 +1,60 @@
+/* Solo lo propio de esta pantalla; lo común está en wwwroot/app.css (ui-*). */
+
+.pp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.25rem;
+}
+
+.pp-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.pp-item.cancelado {
+    opacity: .6;
+}
+
+.pp-item-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+}
+
+.pp-desc {
+    margin-top: .25rem;
+}
+
+.pp-monto {
+    margin: 1rem 0 .5rem;
+}
+
+.pp-monto strong {
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-right: .25rem;
+}
+
+.pp-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: auto;
+    padding-top: 1rem;
+}
+
+.pp-acciones-sec {
+    display: flex;
+    gap: .125rem;
+    margin-left: auto;
+}
+
+.pp-graficos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 1.25rem;
+    margin-top: 2rem;
+}

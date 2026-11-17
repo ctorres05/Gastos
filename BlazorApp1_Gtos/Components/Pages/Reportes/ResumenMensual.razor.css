@@ -1,0 +1,74 @@
+/* Solo lo propio de esta pantalla; lo común está en wwwroot/app.css (ui-*). */
+
+.res-balance {
+    padding: 1.5rem;
+}
+
+.res-frase {
+    font-size: 1.4rem;
+    line-height: 1.35;
+    margin: 0 0 1.25rem;
+    max-width: 40ch;
+}
+
+.res-flujo {
+    display: grid;
+    gap: .75rem;
+    margin: 0;
+}
+
+.res-flujo-fila {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    align-items: center;
+    gap: .75rem;
+}
+
+.res-flujo-fila dt {
+    font-weight: 500;
+    color: var(--ui-suave);
+}
+
+.res-flujo-fila dd {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin: 0;
+}
+
+.res-flujo-barra {
+    flex: 1;
+    height: 1rem;
+    background: var(--ui-hundido);
+    border-radius: .25rem;
+    overflow: hidden;
+}
+
+.res-flujo-barra > div {
+    height: 100%;
+    border-radius: .25rem;
+}
+
+.res-flujo-barra .ing { background: var(--ui-ingreso); }
+.res-flujo-barra .egr { background: var(--ui-acento); }
+.res-flujo-barra .egr.excedido { background: var(--ui-peligro); }
+
+.res-flujo-monto {
+    min-width: 8rem;
+    text-align: right;
+    font-weight: 600;
+}
+
+.res-vista {
+    justify-self: start;
+}
+
+.res-nota {
+    margin-top: -.5rem;
+}
+
+@media (max-width: 576px) {
+    .res-frase { font-size: 1.15rem; }
+    .res-flujo-fila { grid-template-columns: 1fr; gap: .25rem; }
+    .res-flujo-monto { min-width: 6.5rem; }
+}

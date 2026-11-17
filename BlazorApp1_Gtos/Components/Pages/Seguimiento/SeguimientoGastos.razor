@@ -6,107 +6,207 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<PageTitle>Seguimiento de Gastos</PageTitle>
+<PageTitle>Seguimiento de gastos</PageTitle>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3>Seguimiento de Gastos</h3>
-</div>
-
-<div class="row mb-3 align-items-end">
-    <div class="col-md-3">
-        <label class="form-label">Cantidad de meses</label>
-        <select class="form-select" @bind="cantidadMeses">
-            <option value="3">3 meses</option>
-            <option value="6">6 meses</option>
-            <option value="12">12 meses</option>
-        </select>
-    </div>
-    <div class="col-md-3">
-        <button class="btn btn-primary w-100" @onclick="GenerarSeguimiento">Ver Seguimiento</button>
-    </div>
-    <div class="col-md-6 d-flex align-items-end justify-content-end">
-        @if (conceptosMarcados.Values.Any(v => v))
-        {
-            <span class="text-muted small">La selección queda guardada como tu seguimiento preferido.</span>
-        }
-    </div>
-</div>
-
-@if (!string.IsNullOrEmpty(errorMsg))
-{
-    <div class="alert alert-danger">@errorMsg</div>
-}
-
-@if (conceptos is null)
-{
-    <p class="text-muted">Cargando...</p>
-}
-else
-{
-    <div class="card shadow-sm mb-3">
-        <div class="card-header bg-white fw-bold">📋 Tildá los conceptos a seguir</div>
-        <div class="card-body">
-            @if (!conceptos.Any())
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Seguimiento de gastos"
+                      Descripcion="Compará lo presupuestado con lo gastado en los conceptos que elijas.">
+        <div class="ui-seg" role="radiogroup" aria-label="Período a mostrar">
+            @foreach (var m in OpcionesMeses)
             {
-                <div class="alert alert-info">No hay conceptos activos. Creá conceptos primero.</div>
+                <button type="button" role="radio" aria-checked="@(cantidadMeses == m ? "true" : "false")"
+                        class="ui-seg-op @(cantidadMeses == m ? "activo" : "")"
+                        @onclick="() => CambiarMeses(m)">
+                    @m meses
+                </button>
             }
-            else
-            {
-                <div class="row">
-                    @foreach (var grupo in conceptos.GroupBy(c => c.Tipo))
-                    {
-                        <div class="col-md-6">
-                            <h6 class="mt-2 mb-2 @(grupo.Key == TipoConcepto.Ingreso ? "text-success" : "text-danger")">
-                                @(grupo.Key == TipoConcepto.Ingreso ? "💰 Ingresos" : "💸 Egresos")
-                            </h6>
-                            @foreach (var c in grupo)
-                            {
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox"
-                                           id="concepto-@c.Id" @bind="conceptosMarcados[c.Id]" />
-                                    <label class="form-check-label" for="concepto-@c.Id">@c.Nombre</label>
-                                </div>
-                            }
-                        </div>
-                    }
+        </div>
+    </EncabezadoPagina>
+
+    @if (!string.IsNullOrEmpty(errorMsg))
+    {
+        <div class="alert alert-danger" role="alert">@errorMsg</div>
+    }
+
+    @if (conceptos is null)
+    {
+        <p class="ui-muted">Cargando conceptos…</p>
+    }
+    else if (!conceptos.Any())
+    {
+        <EstadoVacio Icono="list-ul" Mensaje="Todavía no tenés conceptos activos. Creá al menos uno para poder seguirlo acá.">
+            <a class="btn btn-primary" href="conceptos">Ir a conceptos</a>
+        </EstadoVacio>
+    }
+    else
+    {
+        <div class="seg-grid">
+            <aside class="ui-panel seg-conceptos" aria-label="Conceptos a seguir">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Conceptos</h2>
+                    <span class="ui-muted">@CantidadMarcados de @conceptos.Count</span>
                 </div>
-            }
-        </div>
-    </div>
-}
 
-@if (resultados is not null)
-{
-    <hr class="mt-4" />
-    <h5 class="mb-3 text-muted">
-        📉 Presupuestado vs Gastado — últimos @cantidadMeses meses
-        @if (conceptosMarcados.Values.Any(v => v))
-        {
-            <span class="small">
-                (@string.Join(", ", conceptos!.Where(c => conceptosMarcados.TryGetValue(c.Id, out var m) && m).Select(c => c.Nombre)))
-            </span>
-        }
-    </h5>
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <canvas id="seguimientoGastos" height="120"></canvas>
+                <input type="search" class="form-control form-control-sm seg-buscar"
+                       placeholder="Buscar concepto" aria-label="Buscar concepto"
+                       @bind="filtro" @bind:event="oninput" />
+
+                @foreach (var grupo in conceptos.GroupBy(c => c.Tipo).OrderBy(g => g.Key == TipoConcepto.Ingreso ? 1 : 0))
+                {
+                    var visibles = grupo.Where(Coincide).ToList();
+                    if (visibles.Count == 0) continue;
+                    var esIngreso = grupo.Key == TipoConcepto.Ingreso;
+
+                    <section class="seg-grupo">
+                        <div class="seg-grupo-head">
+                            <h3 class="ui-h3 @(esIngreso ? "pos" : "")">@(esIngreso ? "Ingresos" : "Egresos")</h3>
+                            <div class="seg-grupo-acciones">
+                                <button type="button" class="ui-accion" @onclick="() => MarcarGrupo(visibles, true)">Todos</button>
+                                <button type="button" class="ui-accion neutra" @onclick="() => MarcarGrupo(visibles, false)">Ninguno</button>
+                            </div>
+                        </div>
+
+                        <ul class="seg-lista">
+                            @foreach (var c in visibles)
+                            {
+                                var marcado = conceptosMarcados.TryGetValue(c.Id, out var v) && v;
+                                <li>
+                                    <label class="seg-chip @(marcado ? "marcado" : "")">
+                                        <input type="checkbox" checked="@marcado"
+                                               @onchange="e => AlternarConcepto(c.Id, e.Value is true)" />
+                                        @if (marcado)
+                                        {
+                                            <i class="bi bi-check2" aria-hidden="true"></i>
+                                        }
+                                        <span>@c.Nombre</span>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(filtro) && !conceptos.Any(Coincide))
+                {
+                    <p class="ui-muted">Ningún concepto coincide con “@filtro”.</p>
+                }
+
+                <p class="ui-nota">Tu selección se guarda y se carga la próxima vez que entres.</p>
+            </aside>
+
+            <div class="ui-pila" aria-live="polite">
+                @if (CantidadMarcados == 0)
+                {
+                    <EstadoVacio Icono="activity"
+                                 Mensaje="@($"Elegí uno o más conceptos para ver cuánto presupuestaste y cuánto gastaste en los últimos {cantidadMeses} meses.")" />
+                }
+                else if (resultados is null)
+                {
+                    <p class="ui-muted">Calculando…</p>
+                }
+                else
+                {
+                    var diferencia = TotalPresupuestado - TotalGastado;
+
+                    <section class="ui-panel">
+                        <p class="seg-frase">
+                            En los últimos @cantidadMeses meses gastaste
+                            <strong>@Formato.Pesos(TotalGastado)</strong>
+                            de <strong>@Formato.Pesos(TotalPresupuestado)</strong> presupuestados.
+                        </p>
+                        <p class="seg-dif @(diferencia < 0 ? "neg" : "pos")">
+                            @if (TotalPresupuestado == 0)
+                            {
+                                <span>No hay presupuesto cargado para estos conceptos en el período.</span>
+                            }
+                            else if (diferencia < 0)
+                            {
+                                <span>Te pasaste por @Formato.Pesos(-diferencia) (@Formato.Porcentaje(TotalGastado / TotalPresupuestado * 100) del presupuesto).</span>
+                            }
+                            else
+                            {
+                                <span>Te quedan @Formato.Pesos(diferencia) sin usar (usaste @Formato.Porcentaje(TotalGastado / TotalPresupuestado * 100)).</span>
+                            }
+                        </p>
+                        <p class="ui-muted">@string.Join(", ", NombresMarcados)</p>
+                    </section>
+
+                    <section class="ui-panel sin-relleno">
+                        <div class="ui-panel-head">
+                            <h2 class="ui-h2">Mes a mes</h2>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="ui-tabla">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Mes</th>
+                                        <th scope="col" class="num">Presupuestado</th>
+                                        <th scope="col" class="num">Gastado</th>
+                                        <th scope="col" class="num">Diferencia</th>
+                                        <th scope="col" class="ui-col-barra">Uso del presupuesto</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var r in Enumerable.Reverse(resultados))
+                                    {
+                                        var dif = r.TotalPresupuestado - r.TotalGastado;
+                                        decimal? pct = r.TotalPresupuestado > 0 ? r.TotalGastado / r.TotalPresupuestado * 100 : null;
+                                        var enCurso = r.Mes == DateTime.Now.Month && r.Anio == DateTime.Now.Year;
+                                        <tr>
+                                            <th scope="row">
+                                                @Formato.Periodo(r.Mes, r.Anio)
+                                                @if (enCurso) { <span class="ui-etiqueta sin-punto ms-1">en curso</span> }
+                                            </th>
+                                            <td class="num tenue">@Formato.Pesos(r.TotalPresupuestado)</td>
+                                            <td class="num">@Formato.Pesos(r.TotalGastado)</td>
+                                            <td class="num @(dif < 0 ? "neg" : "")">@Formato.PesosNegativo(dif)</td>
+                                            <td class="ui-col-barra"><BarraUso Porcentaje="pct" /></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="ui-nota seg-nota-tabla">La marca vertical indica el 100 % del presupuesto. Las barras rojas son meses en los que te pasaste.</p>
+                    </section>
+
+                    <section class="ui-panel">
+                        <div class="ui-panel-head">
+                            <h2 class="ui-h2">Evolución</h2>
+                        </div>
+                        <div class="ui-grafico">
+                            <canvas id="seguimientoGastos" aria-label="Gráfico de presupuestado contra gastado por mes" role="img"></canvas>
+                        </div>
+                    </section>
+                }
+            </div>
         </div>
-    </div>
-}
+    }
+</div>
 
 @code {
+    private static readonly int[] OpcionesMeses = [3, 6, 12];
+
     private List<Concepto>? conceptos;
     private Dictionary<int, bool> conceptosMarcados = [];
     private int cantidadMeses = 6;
     private List<SeguimientoMensualDto>? resultados;
     private string? errorMsg;
+    private string filtro = "";
     private bool graficoListo;
+
+    private int CantidadMarcados => conceptosMarcados.Count(kv => kv.Value);
+    private IEnumerable<string> NombresMarcados =>
+        conceptos?.Where(c => conceptosMarcados.TryGetValue(c.Id, out var m) && m).Select(c => c.Nombre) ?? [];
+    private decimal TotalPresupuestado => resultados?.Sum(r => r.TotalPresupuestado) ?? 0;
+    private decimal TotalGastado => resultados?.Sum(r => r.TotalGastado) ?? 0;
+
+    private bool Coincide(Concepto c) =>
+        string.IsNullOrWhiteSpace(filtro) || c.Nombre.Contains(filtro.Trim(), StringComparison.CurrentCultureIgnoreCase);
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            await Service.AsegurarTablaAsync();
             conceptos = await ConceptoService.GetAllAsync(soloActivos: true);
 
             foreach (var c in conceptos)
@@ -115,7 +215,7 @@ else
             var config = await Service.GetConfigAsync();
             if (config is not null)
             {
-                cantidadMeses = config.CantidadMeses;
+                cantidadMeses = OpcionesMeses.Contains(config.CantidadMeses) ? config.CantidadMeses : 6;
 
                 var guardados = config.ConceptosSeleccionados
                     .Split(',', StringSplitOptions.RemoveEmptyEntries)
@@ -127,12 +227,12 @@ else
                     conceptosMarcados[c.Id] = guardados.Contains(c.Id);
             }
 
-            if (conceptosMarcados.Values.Any(v => v))
+            if (CantidadMarcados > 0)
                 await GenerarSeguimiento();
         }
         catch (Exception ex)
         {
-            errorMsg = $"Error al cargar: {ex.Message}";
+            errorMsg = $"No se pudieron cargar los conceptos: {ex.Message}";
         }
     }
 
@@ -145,27 +245,49 @@ else
         }
     }
 
+    private async Task AlternarConcepto(int id, bool marcado)
+    {
+        conceptosMarcados[id] = marcado;
+        await GenerarSeguimiento();
+    }
+
+    private async Task MarcarGrupo(List<Concepto> grupo, bool marcado)
+    {
+        foreach (var c in grupo)
+            conceptosMarcados[c.Id] = marcado;
+        await GenerarSeguimiento();
+    }
+
+    private async Task CambiarMeses(int meses)
+    {
+        if (meses == cantidadMeses) return;
+        cantidadMeses = meses;
+        await GenerarSeguimiento();
+    }
+
     private async Task GenerarSeguimiento()
     {
         errorMsg = null;
 
         var seleccionados = conceptosMarcados.Where(kv => kv.Value).Select(kv => kv.Key).ToList();
-        if (seleccionados.Count == 0)
-        {
-            resultados = null;
-            await JS.InvokeVoidAsync("sagfCharts.destruir", "seguimientoGastos");
-            return;
-        }
 
         try
         {
             await Service.GuardarConfigAsync(seleccionados, cantidadMeses);
+
+            if (seleccionados.Count == 0)
+            {
+                resultados = null;
+                await JS.InvokeVoidAsync("sagfCharts.destruir", "seguimientoGastos");
+                return;
+            }
+
             resultados = await Service.GetSeguimientoAsync(seleccionados, cantidadMeses);
             graficoListo = true;
         }
         catch (Exception ex)
         {
-            errorMsg = $"Error al generar: {ex.Message}";
+            errorMsg = $"No se pudo calcular el seguimiento: {ex.Message}";
         }
     }
 
@@ -173,7 +295,7 @@ else
     {
         if (resultados is null || resultados.Count == 0) return;
 
-        var labels = resultados.Select(r => $"{NombreMes(r.Mes)} {r.Anio}").ToArray();
+        var labels = resultados.Select(r => $"{Formato.MesCorto(r.Mes)} {r.Anio % 100:00}").ToArray();
         var presupuestado = resultados.Select(r => (double)r.TotalPresupuestado).ToArray();
         var gastado = resultados.Select(r => (double)r.TotalGastado).ToArray();
 
@@ -182,9 +304,12 @@ else
 
     public async ValueTask DisposeAsync()
     {
-        await JS.InvokeVoidAsync("sagfCharts.destruir", "seguimientoGastos");
+        try
+        {
+            await JS.InvokeVoidAsync("sagfCharts.destruir", "seguimientoGastos");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
-
-    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
-        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
 }

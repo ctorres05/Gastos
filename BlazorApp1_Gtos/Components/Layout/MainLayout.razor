@@ -7,11 +7,17 @@
     </div>
 
     <main>
-        <div class="top-row px-4 d-flex justify-content-end align-items-center gap-3">
+        <div class="top-row px-4">
             <AuthorizeView>
                 <Authorized>
-                    <span class="text-muted small">👤 @context.User.Identity?.Name</span>
-                    <a href="/auth/logout" class="btn btn-sm btn-outline-secondary">Cerrar sesión</a>
+                    @{ var nombre = context.User.Identity?.Name ?? ""; }
+                    <div class="ui-usuario">
+                        <span class="ui-avatar" aria-hidden="true">@Inicial(nombre)</span>
+                        <span class="d-none d-sm-inline">@nombre</span>
+                        <a href="/auth/logout" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Cerrar sesión
+                        </a>
+                    </div>
                 </Authorized>
             </AuthorizeView>
         </div>
@@ -23,7 +29,12 @@
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    Ocurrió un error inesperado.
+    <a href="." class="reload">Recargar la página</a>
+    <span class="dismiss" aria-label="Cerrar">🗙</span>
 </div>
+
+@code {
+    private static string Inicial(string nombre) =>
+        string.IsNullOrWhiteSpace(nombre) ? "?" : char.ToUpperInvariant(nombre.Trim()[0]).ToString();
+}

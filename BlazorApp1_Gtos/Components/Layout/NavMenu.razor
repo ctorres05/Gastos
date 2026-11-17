@@ -1,96 +1,66 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">SAGF - Gastos Familiares</a>
-    </div>
-</div>
+﻿<a class="ui-marca" href="">
+    <span class="ui-marca-logo" aria-hidden="true">$</span>
+    <span class="ui-marca-texto">
+        <strong>SAGF</strong>
+        <small>Gastos familiares</small>
+    </span>
+</a>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+<input type="checkbox" title="Menú de navegación" aria-label="Abrir o cerrar el menú" class="navbar-toggler" />
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="conceptos">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Conceptos
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="rubros">
-                <span class="bi bi-tags-fill-nav-menu" aria-hidden="true"></span> Rubros
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="presupuestos">
-                <span class="bi bi-calendar-month-nav-menu" aria-hidden="true"></span> Presupuestos
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="gastos">
-                <span class="bi bi-wallet2-nav-menu" aria-hidden="true"></span> Gastos
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="presupuesto-personal">
-                <span class="bi bi-person-check-nav-menu" aria-hidden="true"></span> Mi Presupuesto Personal
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="seguimiento-gastos">
-                <span class="bi bi-activity-nav-menu" aria-hidden="true"></span> Seguimiento de Gastos
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="reportes/resumen-mensual">
-                <span class="bi bi-bar-chart-fill-nav-menu" aria-hidden="true"></span> Resumen Mensual
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="reportes/detalle-concepto">
-                <span class="bi bi-list-check-nav-menu" aria-hidden="true"></span> Detalle Concepto
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="reportes/resumen-rubros">
-                <span class="bi bi-diagram-3-fill-nav-menu" aria-hidden="true"></span> Resumen por Rubro
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="reportes/dona-egresos-rubros">
-                <span class="bi bi-pie-chart-fill-nav-menu" aria-hidden="true"></span> Egresos por Rubro
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="reportes/aporte-usuario">
-                <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Aporte por Usuario
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="reportes/comparativo-anual">
-                <span class="bi bi-graph-up-nav-menu" aria-hidden="true"></span> Comparativo Anual
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="usuarios">
-                <span class="bi bi-person-lines-fill-nav-menu" aria-hidden="true"></span> Usuarios
-            </NavLink>
-        </div>
+    <nav aria-label="Menú principal">
+        @foreach (var grupo in Grupos)
+        {
+            <div class="ui-nav-grupo">
+                @if (grupo.Titulo is not null)
+                {
+                    <span class="ui-nav-titulo">@grupo.Titulo</span>
+                }
+                @foreach (var item in grupo.Items)
+                {
+                    <NavLink class="ui-nav-link" href="@item.Ruta" Match="@(item.Ruta == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                        <i class="bi bi-@item.Icono" aria-hidden="true"></i>
+                        <span>@item.Texto</span>
+                    </NavLink>
+                }
+            </div>
+        }
     </nav>
 </div>
 
+@code {
+    private record Item(string Texto, string Ruta, string Icono);
+    private record Grupo(string? Titulo, Item[] Items);
+
+    // El menú se agrupa por lo que hace el usuario: registrar el día a día, analizar y configurar.
+    private static readonly Grupo[] Grupos =
+    [
+        new(null,
+        [
+            new("Inicio", "", "house"),
+        ]),
+        new("Día a día",
+        [
+            new("Gastos", "gastos", "wallet2"),
+            new("Presupuestos", "presupuestos", "calendar3"),
+            new("Seguimiento de gastos", "seguimiento-gastos", "activity"),
+            new("Mi presupuesto personal", "presupuesto-personal", "person-check"),
+        ]),
+        new("Reportes",
+        [
+            new("Resumen mensual", "reportes/resumen-mensual", "clipboard-data"),
+            new("Resumen por rubro", "reportes/resumen-rubros", "diagram-3"),
+            new("Egresos por rubro", "reportes/dona-egresos-rubros", "pie-chart"),
+            new("Detalle por concepto", "reportes/detalle-concepto", "list-check"),
+            new("Aporte por usuario", "reportes/aporte-usuario", "people"),
+            new("Comparativo anual", "reportes/comparativo-anual", "graph-up"),
+        ]),
+        new("Configuración",
+        [
+            new("Conceptos", "conceptos", "list-ul"),
+            new("Rubros", "rubros", "tags"),
+            new("Usuarios", "usuarios", "person-gear"),
+        ]),
+    ];
+}

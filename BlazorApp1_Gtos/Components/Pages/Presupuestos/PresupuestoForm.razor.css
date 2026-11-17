@@ -1,0 +1,87 @@
+/* Solo lo propio de esta pantalla; lo común está en wwwroot/app.css (ui-*). */
+
+.pre-grid {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.pre-agregar {
+    display: flex;
+    gap: .5rem;
+    padding: 0 1.25rem 1rem;
+}
+
+.pre-agregar .form-select {
+    flex: 1;
+    min-width: 0;
+}
+
+.pre-col-importe {
+    width: 11rem;
+}
+
+.pre-vacio {
+    padding: 0 1.25rem 1.25rem;
+}
+
+/* ── Totales fijos al costado ───────────── */
+.pre-totales {
+    position: sticky;
+    top: 4.75rem;
+}
+
+.pre-totales-lista {
+    margin: 1rem 0 0;
+}
+
+.pre-totales-lista > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: .5rem 0;
+    border-bottom: 1px solid var(--ui-linea);
+}
+
+.pre-totales-lista dt {
+    font-weight: 500;
+    font-size: .875rem;
+    color: var(--ui-suave);
+}
+
+.pre-totales-lista dd {
+    margin: 0;
+    font-weight: 700;
+}
+
+.pre-totales-lista .pre-balance {
+    border-bottom: 0;
+}
+
+.pre-totales-lista .pre-balance dd {
+    font-size: 1.2rem;
+}
+
+.pre-acciones {
+    display: grid;
+    gap: .5rem;
+    margin-top: 1.25rem;
+}
+
+@media (max-width: 992px) {
+    .pre-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .pre-totales {
+        position: static;
+    }
+}
+
+@media (max-width: 576px) {
+    .pre-agregar {
+        flex-direction: column;
+    }
+}

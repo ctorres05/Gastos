@@ -1,0 +1,28 @@
+@* Barra de "% de lo previsto". Muestra hasta 150 %; la marca vertical queda en el 100 % (2/3 del ancho). *@
+
+@if (Porcentaje is null)
+{
+    <span class="ui-muted">Sin previsto</span>
+}
+else
+{
+    var p = Porcentaje.Value;
+    var ancho = (Math.Min(Math.Max(p, 0), 150m) / 150m * 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var clase = EsIngreso ? "ingreso" : (p > 100 ? "excedido" : p >= 90 ? "alerta" : "");
+
+    <div class="ui-barra-celda">
+        <div class="ui-barra" role="img" aria-label="@($"{Formato.Porcentaje(p)} de lo previsto")">
+            <div class="ui-barra-relleno @clase" style="width:@ancho%"></div>
+            <div class="ui-barra-tope"></div>
+        </div>
+        <span class="ui-barra-pct @clase">@Formato.Porcentaje(p)</span>
+    </div>
+}
+
+@code {
+    /// <summary>Porcentaje usado (100 = justo lo previsto). Null si no hay nada previsto.</summary>
+    [Parameter] public decimal? Porcentaje { get; set; }
+
+    /// <summary>En ingresos, pasar el 100 % es bueno: se pinta siempre en verde.</summary>
+    [Parameter] public bool EsIngreso { get; set; }
+}

@@ -1,1 +1,111 @@
-/* Styles moved to wwwroot/app.css */
+/* Solo lo propio del inicio; lo común está en wwwroot/app.css (ui-*). */
+
+.ini-mes {
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.ini-mes-cuerpo {
+    display: grid;
+    grid-template-columns: 1fr minmax(240px, 320px);
+    gap: 1.5rem 2.5rem;
+    align-items: end;
+}
+
+.ini-frase {
+    font-size: 1.35rem;
+    line-height: 1.35;
+    margin: 0 0 1.25rem;
+    max-width: 38ch;
+}
+
+.ini-uso {
+    display: grid;
+    gap: .5rem;
+}
+
+.ini-link {
+    justify-self: start;
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--ui-acento);
+    text-decoration: none;
+}
+
+.ini-link:hover {
+    text-decoration: underline;
+}
+
+.tenue {
+    color: var(--ui-suave);
+}
+
+/* ── Accesos ────────────────────────────── */
+.ini-accesos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.ini-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0 .5rem .5rem;
+}
+
+.ini-acceso {
+    display: flex;
+    align-items: flex-start;
+    gap: .875rem;
+    padding: .65rem .75rem;
+    border-radius: var(--ui-radio-control);
+    color: var(--ui-tinta);
+    text-decoration: none;
+}
+
+.ini-acceso:hover {
+    background: var(--ui-hundido);
+}
+
+.ini-acceso:hover .ini-acceso-titulo {
+    color: var(--ui-acento);
+}
+
+.ini-acceso:focus-visible {
+    outline: 2px solid var(--ui-acento);
+    outline-offset: -2px;
+}
+
+.ini-icono {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: var(--ui-radio-control);
+    background: var(--ui-acento-suave);
+    color: var(--ui-acento);
+    font-size: 1.05rem;
+}
+
+.ini-acceso-titulo {
+    display: block;
+    font-weight: 600;
+}
+
+.ini-acceso-desc {
+    display: block;
+    font-size: .825rem;
+    color: var(--ui-suave);
+}
+
+@media (max-width: 768px) {
+    .ini-mes-cuerpo {
+        grid-template-columns: 1fr;
+    }
+
+    .ini-frase {
+        font-size: 1.15rem;
+    }
+}

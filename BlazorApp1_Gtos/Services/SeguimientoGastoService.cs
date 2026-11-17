@@ -22,43 +22,6 @@ public class SeguimientoGastoService
             ?? throw new InvalidOperationException("Usuario no autenticado.");
     }
 
-    public async Task AsegurarTablaAsync()
-    {
-        var isPostgres = _db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL";
-
-        if (isPostgres)
-        {
-            await _db.Database.ExecuteSqlRawAsync("""
-                CREATE TABLE IF NOT EXISTS "SeguimientosGastos" (
-                    "Id" SERIAL PRIMARY KEY,
-                    "UsuarioId" TEXT NOT NULL,
-                    "ConceptosSeleccionados" TEXT NOT NULL DEFAULT '',
-                    "CantidadMeses" INTEGER NOT NULL DEFAULT 6,
-                    "FechaActualizacion" TIMESTAMP NOT NULL
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS IX_SeguimientosGastos_UsuarioId
-                    ON "SeguimientosGastos" ("UsuarioId");
-                """);
-        }
-        else
-        {
-            await _db.Database.EnsureCreatedAsync();
-
-            await _db.Database.ExecuteSqlRawAsync(@"
-                CREATE TABLE IF NOT EXISTS SeguimientosGastos (
-                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    UsuarioId TEXT NOT NULL,
-                    ConceptosSeleccionados TEXT NOT NULL DEFAULT '',
-                    CantidadMeses INTEGER NOT NULL DEFAULT 6,
-                    FechaActualizacion TEXT NOT NULL
-                )");
-
-            await _db.Database.ExecuteSqlRawAsync(@"
-                CREATE UNIQUE INDEX IF NOT EXISTS IX_SeguimientosGastos_UsuarioId
-                ON SeguimientosGastos (UsuarioId)");
-        }
-    }
-
     public async Task<SeguimientoGasto?> GetConfigAsync()
     {
         var usuarioId = GetUsuarioId();

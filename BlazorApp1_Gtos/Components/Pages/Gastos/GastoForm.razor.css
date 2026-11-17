@@ -1,0 +1,12 @@
+/* Solo lo propio de esta pantalla; lo común está en wwwroot/app.css (ui-*). */
+
+/* Contexto del concepto elegido: cuánto queda de lo previsto en el mes */
+.gas-contexto {
+    display: grid;
+    gap: .5rem;
+    padding: .875rem 1rem;
+    border-radius: var(--ui-radio-control);
+    background: var(--ui-hundido);
+    border: 1px solid var(--ui-linea);
+    font-size: .9rem;
+}

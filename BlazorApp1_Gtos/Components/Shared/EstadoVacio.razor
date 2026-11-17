@@ -1,0 +1,16 @@
+@* Mensaje para cuando no hay datos, con una acción opcional para salir de ese estado. *@
+
+<div class="ui-vacio">
+    @if (!string.IsNullOrEmpty(Icono))
+    {
+        <i class="bi bi-@Icono ui-vacio-icono" aria-hidden="true"></i>
+    }
+    <p>@Mensaje</p>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Mensaje { get; set; } = "";
+    [Parameter] public string? Icono { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

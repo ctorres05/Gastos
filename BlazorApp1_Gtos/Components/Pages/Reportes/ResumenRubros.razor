@@ -3,113 +3,104 @@
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @inject PresupuestoService PresupuestoService
 
-<PageTitle>Resumen por Rubro</PageTitle>
+<PageTitle>Resumen por rubro</PageTitle>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3>Resumen por Rubro</h3>
-</div>
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Resumen por rubro" Descripcion="Ingresos, egresos y balance real del mes agrupados por rubro.">
+        <SelectorPeriodo Mes="mes" Anio="anio" Cambio="CambiarPeriodo" />
+    </EncabezadoPagina>
 
-<div class="row mb-3 align-items-end">
-    <div class="col-md-3">
-        <label class="form-label">Mes</label>
-        <select class="form-select" @bind="mesSeleccionado">
-            @for (int m = 1; m <= 12; m++)
-            {
-                var mm = m;
-                <option value="@mm">@NombreMes(mm)</option>
-            }
-        </select>
-    </div>
-    <div class="col-md-3">
-        <label class="form-label">Año</label>
-        <select class="form-select" @bind="anioSeleccionado">
-            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
-            {
-                <option value="@a">@a</option>
-            }
-        </select>
-    </div>
-    <div class="col-md-3">
-        <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Resumen</button>
-    </div>
-</div>
+    @if (resumen is null)
+    {
+        <p class="ui-muted">Cargando resumen…</p>
+    }
+    else if (!resumen.Any())
+    {
+        <EstadoVacio Icono="calendar3" Mensaje="@($"No hay presupuesto cargado para {Formato.Periodo(mes, anio)}.")">
+            <a class="btn btn-primary" href="presupuestos">Ir a presupuestos</a>
+        </EstadoVacio>
+    }
+    else
+    {
+        var totIng = resumen.Sum(r => r.IngresosReales);
+        var totEgr = resumen.Sum(r => r.EgresosReales);
+        var totBal = resumen.Sum(r => r.BalanceReal);
 
-@if (cargando)
-{
-    <p>Cargando...</p>
-}
-else if (resumen is null)
-{
-    <div class="alert alert-info">Selecciona un periodo y presiona Ver Resumen.</div>
-}
-else if (!resumen.Any())
-{
-    <div class="alert alert-warning">No hay presupuesto cargado para @NombreMes(mesSeleccionado) @anioSeleccionado.</div>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table table-sm table-bordered table-hover">
-            <thead class="table-dark">
-                <tr>
-                    <th>Rubro</th>
-                    <th class="text-end">Ingresos Real</th>
-                    <th class="text-end">Egresos Real</th>
-                    <th class="text-end">Balance Real</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var r in resumen)
-                {
-                    <tr>
-                        <td class="fw-bold">
-                            @if (r.RubroId.HasValue)
+        <div class="ui-pila ui-cargando @(cargando ? "activo" : "")">
+            <dl class="ui-cifras">
+                <div><dt>Ingresos</dt><dd class="pos">@Formato.Pesos(totIng)</dd></div>
+                <div><dt>Egresos</dt><dd>@Formato.Pesos(totEgr)</dd></div>
+                <div><dt>Balance</dt><dd class="@(totBal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBal)</dd></div>
+            </dl>
+
+            <section class="ui-panel sin-relleno">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Rubros</h2>
+                    <span class="ui-muted">Tocá un rubro para ver el detalle de sus conceptos.</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="ui-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col">Rubro</th>
+                                <th scope="col" class="num">Ingresos</th>
+                                <th scope="col" class="num">Egresos</th>
+                                <th scope="col" class="num">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in resumen)
                             {
-                                <a href="/reportes/detalle-concepto?rubroId=@r.RubroId&mes=@mesSeleccionado&anio=@anioSeleccionado"
-                                   class="text-decoration-none">@r.RubroNombre</a>
+                                <tr>
+                                    <th scope="row">
+                                        @if (r.RubroId.HasValue)
+                                        {
+                                            <a href="/reportes/detalle-concepto?rubroId=@r.RubroId&mes=@mes&anio=@anio">@r.RubroNombre</a>
+                                        }
+                                        else
+                                        {
+                                            @r.RubroNombre
+                                        }
+                                    </th>
+                                    <td class="num @(r.IngresosReales > 0 ? "pos" : "tenue")">@Formato.Pesos(r.IngresosReales)</td>
+                                    <td class="num">@Formato.Pesos(r.EgresosReales)</td>
+                                    <td class="num @(r.BalanceReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(r.BalanceReal)</td>
+                                </tr>
                             }
-                            else
-                            {
-                                @r.RubroNombre
-                            }
-                        </td>
-                        <td class="text-end text-success">@r.IngresosReales.ToString("C")</td>
-                        <td class="text-end text-danger">@r.EgresosReales.ToString("C")</td>
-                        <td class="text-end fw-bold @(r.BalanceReal >= 0 ? "text-success" : "text-danger")">
-                            @r.BalanceReal.ToString("C")
-                        </td>
-                    </tr>
-                }
-            </tbody>
-            <tfoot class="table-secondary fw-bold">
-                <tr>
-                    <td>TOTAL</td>
-                    <td class="text-end text-success">@resumen.Sum(r => r.IngresosReales).ToString("C")</td>
-                    <td class="text-end text-danger">@resumen.Sum(r => r.EgresosReales).ToString("C")</td>
-                    <td class="text-end @(resumen.Sum(r => r.BalanceReal) >= 0 ? "text-success" : "text-danger")">
-                        @resumen.Sum(r => r.BalanceReal).ToString("C")
-                    </td>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
-}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row">Total</th>
+                                <td class="num">@Formato.Pesos(totIng)</td>
+                                <td class="num">@Formato.Pesos(totEgr)</td>
+                                <td class="num @(totBal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBal)</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        </div>
+    }
+</div>
 
 @code {
     private List<ResumenRubroDto>? resumen;
-    private int mesSeleccionado = DateTime.Now.Month;
-    private int anioSeleccionado = DateTime.Now.Year;
-    private bool cargando = false;
+    private int mes = DateTime.Now.Month;
+    private int anio = DateTime.Now.Year;
+    private bool cargando;
 
     protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task CambiarPeriodo((int Mes, int Anio) periodo)
+    {
+        (mes, anio) = periodo;
+        await Cargar();
+    }
 
     private async Task Cargar()
     {
         cargando = true;
-        resumen = await PresupuestoService.GetResumenPorRubroAsync(anioSeleccionado, mesSeleccionado);
+        resumen = await PresupuestoService.GetResumenPorRubroAsync(anio, mes);
         cargando = false;
     }
-
-    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
-        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
 }

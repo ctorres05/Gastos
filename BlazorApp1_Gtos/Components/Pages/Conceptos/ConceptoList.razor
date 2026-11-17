@@ -7,115 +7,129 @@
 
 <PageTitle>Conceptos</PageTitle>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3>Conceptos del Presupuesto</h3>
-    <button class="btn btn-primary" @onclick="NuevoConcepto">+ Nuevo Concepto</button>
-</div>
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Conceptos" Descripcion="Los ingresos y egresos que se usan al presupuestar y al cargar gastos.">
+        <button class="btn btn-primary" @onclick="NuevoConcepto"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nuevo concepto</button>
+    </EncabezadoPagina>
 
-<div class="row mb-3">
-    <div class="col-md-3">
-        <select class="form-select" @bind="filtroTipo">
-            <option value="">Todos los tipos</option>
-            <option value="Ingreso">Ingreso</option>
-            <option value="Egreso">Egreso</option>
-        </select>
-    </div>
-    <div class="col-md-3">
-        <select class="form-select" @bind="filtroActivo">
-            <option value="">Todos</option>
-            <option value="true">Solo activos</option>
-            <option value="false">Solo inactivos</option>
-        </select>
-    </div>
-    <div class="col-md-3">
-        <select class="form-select" @bind="filtroRubroId">
-            <option value="0">Todos los rubros</option>
-            @foreach (var r in rubros)
-            {
-                <option value="@r.Id">@r.Nombre</option>
-            }
-        </select>
-    </div>
-    <div class="col-md-3">
-        <button class="btn btn-secondary w-100" @onclick="CargarConceptos">Filtrar</button>
-    </div>
-</div>
+    <div class="ui-filtros">
+        <div class="ui-filtros-grupo">
+            <input type="search" class="form-control form-control-sm ui-buscar" placeholder="Buscar concepto"
+                   aria-label="Buscar concepto" @bind="busqueda" @bind:event="oninput" />
 
-@if (conceptos is null)
-{
-    <p>Cargando...</p>
-}
-else if (!conceptos.Any())
-{
-    <div class="alert alert-info">No hay conceptos que coincidan con el filtro.</div>
-}
-else
-{
-    <table class="table table-hover table-bordered">
-        <thead class="table-dark">
-            <tr>
-                <th>Nombre</th>
-                <th>Tipo</th>
-                <th>Rubros</th>
-                <th>Descripcion</th>
-                <th>Estado</th>
-                <th class="text-center">Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var c in conceptos)
-            {
-                <tr>
-                    <td>@c.Nombre</td>
-                    <td>
-                        <span class="badge @(c.Tipo == TipoConcepto.Ingreso ? "bg-success" : "bg-danger")">
-                            @c.Tipo
-                        </span>
-                    </td>
-                    <td>
-                        @if (c.Rubros.Any())
-                        {
-                            @foreach (var cr in c.Rubros)
+            <div class="ui-seg" role="radiogroup" aria-label="Tipo de concepto">
+                @foreach (var (valor, texto) in OpcionesTipo)
+                {
+                    <button type="button" role="radio" aria-checked="@(filtroTipo == valor ? "true" : "false")"
+                            class="ui-seg-op @(filtroTipo == valor ? "activo" : "")" @onclick="() => filtroTipo = valor">@texto</button>
+                }
+            </div>
+        </div>
+
+        <div class="ui-filtros-grupo">
+            <select class="form-select form-select-sm" aria-label="Rubro" @bind="filtroRubroId">
+                <option value="0">Todos los rubros</option>
+                @foreach (var r in rubros)
+                {
+                    <option value="@r.Id">@r.Nombre</option>
+                }
+            </select>
+            <select class="form-select form-select-sm" aria-label="Estado" @bind="filtroActivo" @bind:after="CargarConceptos">
+                <option value="true">Solo activos</option>
+                <option value="false">Solo inactivos</option>
+                <option value="">Activos e inactivos</option>
+            </select>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="ui-aviso" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>@mensaje</div>
+    }
+
+    @if (conceptos is null)
+    {
+        <p class="ui-muted">Cargando conceptos…</p>
+    }
+    else
+    {
+        var lista = Filtrados.ToList();
+        if (lista.Count == 0)
+        {
+            <EstadoVacio Icono="list-ul" Mensaje="No hay conceptos que coincidan con los filtros." />
+        }
+        else
+        {
+            <section class="ui-panel sin-relleno">
+                <div class="table-responsive">
+                    <table class="ui-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col">Concepto</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col">Rubros</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col" class="acciones"><span class="visually-hidden">Acciones</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in lista)
                             {
-                                <span class="badge bg-info text-dark me-1">@cr.Rubro.Nombre</span>
+                                <tr class="@(c.Activo ? "" : "inactiva")">
+                                    <th scope="row">
+                                        @c.Nombre
+                                        @if (!string.IsNullOrWhiteSpace(c.Descripcion))
+                                        {
+                                            <span class="d-block ui-muted fw-normal">@c.Descripcion</span>
+                                        }
+                                    </th>
+                                    <td><Etiqueta Tipo="c.Tipo" /></td>
+                                    <td>
+                                        @if (c.Rubros.Any())
+                                        {
+                                            <span class="ui-etiquetas">
+                                                @foreach (var cr in c.Rubros)
+                                                {
+                                                    <span class="ui-etiqueta sin-punto">@cr.Rubro.Nombre</span>
+                                                }
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="ui-muted">Sin rubro</span>
+                                        }
+                                    </td>
+                                    <td><span class="ui-etiqueta @(c.Activo ? "activo" : "")">@(c.Activo ? "Activo" : "Inactivo")</span></td>
+                                    <td class="acciones">
+                                        <button class="ui-accion" @onclick="() => Editar(c.Id)">Editar</button>
+                                        <button class="ui-accion neutra" @onclick="() => ToggleActivo(c)">@(c.Activo ? "Desactivar" : "Activar")</button>
+                                    </td>
+                                </tr>
                             }
-                        }
-                        else
-                        {
-                            <span class="text-muted fst-italic">Sin rubro</span>
-                        }
-                    </td>
-                    <td>@c.Descripcion</td>
-                    <td>
-                        <span class="badge @(c.Activo ? "bg-primary" : "bg-secondary")">
-                            @(c.Activo ? "Activo" : "Inactivo")
-                        </span>
-                    </td>
-                    <td class="text-center">
-                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => Editar(c.Id)">Editar</button>
-                        <button class="btn btn-sm @(c.Activo ? "btn-outline-warning" : "btn-outline-success")"
-                                @onclick="() => ToggleActivo(c)">
-                            @(c.Activo ? "Desactivar" : "Activar")
-                        </button>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-}
-
-@if (!string.IsNullOrEmpty(mensaje))
-{
-    <div class="alert alert-success mt-3">@mensaje</div>
-}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <p class="ui-nota">@lista.Count @(lista.Count == 1 ? "concepto" : "conceptos")</p>
+        }
+    }
+</div>
 
 @code {
+    private static readonly (string Valor, string Texto)[] OpcionesTipo = [("", "Todos"), ("Egreso", "Egresos"), ("Ingreso", "Ingresos")];
+
     private List<Concepto>? conceptos;
     private List<Rubro> rubros = [];
     private string filtroTipo = "";
     private string filtroActivo = "true";
     private int filtroRubroId = 0;
+    private string busqueda = "";
     private string mensaje = "";
+
+    private IEnumerable<Concepto> Filtrados => (conceptos ?? [])
+        .Where(c => filtroTipo == "" || c.Tipo.ToString() == filtroTipo)
+        .Where(c => filtroRubroId == 0 || c.Rubros.Any(cr => cr.RubroId == filtroRubroId))
+        .Where(c => string.IsNullOrWhiteSpace(busqueda) || c.Nombre.Contains(busqueda.Trim(), StringComparison.CurrentCultureIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
@@ -123,6 +137,7 @@ else
         await CargarConceptos();
     }
 
+    // El estado (activo/inactivo) se filtra en la base; tipo, rubro y búsqueda, en memoria.
     private async Task CargarConceptos()
     {
         bool? activo = filtroActivo switch
@@ -132,12 +147,7 @@ else
             _ => null
         };
 
-        var todos = await ConceptoService.GetAllAsync(activo);
-
-        conceptos = todos
-            .Where(c => string.IsNullOrEmpty(filtroTipo) || c.Tipo.ToString() == filtroTipo)
-            .Where(c => filtroRubroId == 0 || c.Rubros.Any(cr => cr.RubroId == filtroRubroId))
-            .ToList();
+        conceptos = await ConceptoService.GetAllAsync(activo);
     }
 
     private void NuevoConcepto() => Nav.NavigateTo("/conceptos/nuevo");
@@ -147,9 +157,11 @@ else
     private async Task ToggleActivo(Concepto concepto)
     {
         await ConceptoService.ToggleActivoAsync(concepto.Id);
-        mensaje = $"Concepto '{concepto.Nombre}' {(concepto.Activo ? "desactivado" : "activado")} correctamente.";
+        mensaje = $"Concepto {concepto.Nombre} {(concepto.Activo ? "desactivado" : "activado")}.";
         await CargarConceptos();
-        await Task.Delay(3000);
+        StateHasChanged();
+        await Task.Delay(4000);
         mensaje = "";
+        StateHasChanged();
     }
 }

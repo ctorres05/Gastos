@@ -5,128 +5,98 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<PageTitle>Egresos por Rubro</PageTitle>
+<PageTitle>Egresos por rubro</PageTitle>
 
-<h3 class="mb-3">Egresos por Rubro</h3>
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Egresos por rubro" Descripcion="En qué se fue la plata del mes, rubro por rubro.">
+        <SelectorPeriodo Mes="mes" Anio="anio" Cambio="CambiarPeriodo" />
+    </EncabezadoPagina>
 
-<div class="row mb-3 align-items-end">
-    <div class="col-md-3">
-        <label class="form-label">Mes</label>
-        <select class="form-select" @bind="mesSeleccionado">
-            @for (int m = 1; m <= 12; m++)
-            {
-                var mm = m;
-                <option value="@mm">@NombreMes(mm)</option>
-            }
-        </select>
-    </div>
-    <div class="col-md-3">
-        <label class="form-label">Año</label>
-        <select class="form-select" @bind="anioSeleccionado">
-            @for (int a = DateTime.Now.Year - 1; a <= DateTime.Now.Year + 1; a++)
-            {
-                <option value="@a">@a</option>
-            }
-        </select>
-    </div>
-    <div class="col-md-3">
-        <button class="btn btn-secondary w-100" @onclick="Cargar">Ver Gráfico</button>
-    </div>
-</div>
+    @if (datos is null)
+    {
+        <p class="ui-muted">Cargando egresos…</p>
+    }
+    else if (!datos.Any())
+    {
+        <EstadoVacio Icono="pie-chart" Mensaje="@($"No hay egresos registrados en {Formato.Periodo(mes, anio)}.")" />
+    }
+    else
+    {
+        var total = datos.Sum(d => d.EgresosReales);
 
-@if (cargando)
-{
-    <p>Cargando...</p>
-}
-else if (datos is null)
-{
-    <div class="alert alert-info">Seleccioná un período y hacé click en "Ver Gráfico".</div>
-}
-else if (!datos.Any())
-{
-    <div class="alert alert-warning">No hay egresos registrados para @NombreMes(mesSeleccionado) @anioSeleccionado.</div>
-}
-else
-{
-    <div class="row">
-        <!-- Dona -->
-        <div class="col-md-7">
-            <div class="card shadow-sm">
-                <div class="card-header bg-dark text-white">
-                    💸 Distribución de Egresos — @NombreMes(mesSeleccionado) @anioSeleccionado
+        <div class="dona-grid ui-cargando @(cargando ? "activo" : "")">
+            <section class="ui-panel">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Distribución</h2>
                 </div>
-                <div class="card-body">
-                    <canvas id="donaRubros" height="260"></canvas>
+                <div class="ui-grafico alto">
+                    <canvas id="donaRubros" role="img" aria-label="Gráfico de egresos por rubro"></canvas>
                 </div>
-            </div>
-        </div>
+            </section>
 
-        <!-- Tabla lateral -->
-        <div class="col-md-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-dark text-white">Detalle por Rubro</div>
-                <div class="card-body p-0">
-                    <table class="table table-sm table-hover mb-0">
-                        <thead class="table-secondary">
+            <section class="ui-panel sin-relleno">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Detalle</h2>
+                    <span class="ui-muted">@Formato.Pesos(total) en total</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="ui-tabla">
+                        <thead>
                             <tr>
-                                <th></th>
-                                <th>Rubro</th>
-                                <th class="text-end">Importe</th>
-                                <th class="text-end">%</th>
+                                <th scope="col">Rubro</th>
+                                <th scope="col" class="num">Egresos</th>
+                                <th scope="col" class="num">Parte</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @{ var totalEgresos = datos.Sum(d => d.EgresosReales); }
                             @for (int i = 0; i < datos.Count; i++)
                             {
                                 var d = datos[i];
-                                var pct = totalEgresos > 0 ? Math.Round(d.EgresosReales / totalEgresos * 100, 1) : 0;
+                                var pct = total > 0 ? d.EgresosReales / total * 100 : 0;
                                 <tr>
-                                    <td style="width:16px">
-                                        <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:@Paleta[i % Paleta.Length]"></span>
-                                    </td>
-                                    <td>
+                                    <th scope="row">
+                                        <span class="ui-muestra me-2" style="background:@Paleta[i % Paleta.Length]" aria-hidden="true"></span>
                                         @if (d.RubroId.HasValue)
                                         {
-                                            <a href="/reportes/detalle-concepto?rubroId=@d.RubroId&mes=@mesSeleccionado&anio=@anioSeleccionado"
-                                               class="text-decoration-none">@d.RubroNombre</a>
+                                            <a href="/reportes/detalle-concepto?rubroId=@d.RubroId&mes=@mes&anio=@anio">@d.RubroNombre</a>
                                         }
                                         else
                                         {
                                             @d.RubroNombre
                                         }
-                                    </td>
-                                    <td class="text-end text-danger fw-bold">@d.EgresosReales.ToString("C")</td>
-                                    <td class="text-end text-muted">@pct%</td>
+                                    </th>
+                                    <td class="num">@Formato.Pesos(d.EgresosReales)</td>
+                                    <td class="num tenue">@Formato.Porcentaje(pct)</td>
                                 </tr>
                             }
                         </tbody>
-                        <tfoot class="table-secondary fw-bold">
+                        <tfoot>
                             <tr>
-                                <td colspan="2" class="text-end">TOTAL</td>
-                                <td class="text-end text-danger">@totalEgresos.ToString("C")</td>
-                                <td class="text-end">100%</td>
+                                <th scope="row">Total</th>
+                                <td class="num">@Formato.Pesos(total)</td>
+                                <td class="num">100 %</td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
-            </div>
+            </section>
         </div>
-    </div>
-}
+    }
+</div>
 
 @code {
     private List<ResumenRubroDto>? datos;
-    private int mesSeleccionado = DateTime.Now.Month;
-    private int anioSeleccionado = DateTime.Now.Year;
-    private bool cargando = false;
-    private bool graficoListo = false;
+    private int mes = DateTime.Now.Month;
+    private int anio = DateTime.Now.Year;
+    private bool cargando;
+    private bool graficoListo;
 
+    // Paleta categórica de la app: tonos diferenciables y sobrios, en orden de mayor a menor egreso.
     private static readonly string[] Paleta =
     [
-        "#e63946", "#f4a261", "#2a9d8f", "#457b9d", "#a8dadc",
-        "#e9c46a", "#8338ec", "#fb5607", "#3a86ff", "#06d6a0",
-        "#ffb703", "#d62828", "#023e8a", "#80b918", "#c77dff"
+        "#1e40af", "#0f766e", "#b45309", "#7c3aed", "#be123c",
+        "#0369a1", "#4d7c0f", "#c2410c", "#475569", "#a21caf",
+        "#60a5fa", "#2dd4bf", "#fbbf24", "#a78bfa", "#fb7185"
     ];
 
     protected override async Task OnInitializedAsync() => await Cargar();
@@ -140,10 +110,16 @@ else
         }
     }
 
+    private async Task CambiarPeriodo((int Mes, int Anio) periodo)
+    {
+        (mes, anio) = periodo;
+        await Cargar();
+    }
+
     private async Task Cargar()
     {
         cargando = true;
-        var todos = await PresupuestoService.GetResumenPorRubroAsync(anioSeleccionado, mesSeleccionado);
+        var todos = await PresupuestoService.GetResumenPorRubroAsync(anio, mes);
         datos = todos.Where(r => r.EgresosReales > 0).OrderByDescending(r => r.EgresosReales).ToList();
         cargando = false;
         graficoListo = true;
@@ -151,7 +127,11 @@ else
 
     private async Task RenderizarGrafico()
     {
-        if (datos is null || !datos.Any()) return;
+        if (datos is null || !datos.Any())
+        {
+            await JS.InvokeVoidAsync("sagfCharts.destruir", "donaRubros");
+            return;
+        }
 
         var labels = datos.Select(d => d.RubroNombre).ToArray();
         var values = datos.Select(d => (double)d.EgresosReales).ToArray();
@@ -162,9 +142,12 @@ else
 
     public async ValueTask DisposeAsync()
     {
-        await JS.InvokeVoidAsync("sagfCharts.destruir", "donaRubros");
+        try
+        {
+            await JS.InvokeVoidAsync("sagfCharts.destruir", "donaRubros");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
     }
-
-    private static string NombreMes(int mes) => new DateTime(2000, mes, 1)
-        .ToString("MMMM", new System.Globalization.CultureInfo("es-AR")).ToUpperInvariant();
 }

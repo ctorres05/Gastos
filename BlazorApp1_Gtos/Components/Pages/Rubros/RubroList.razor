@@ -6,79 +6,84 @@
 
 <PageTitle>Rubros</PageTitle>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h3>Rubros</h3>
-    <button class="btn btn-primary" @onclick="Nuevo">+ Nuevo Rubro</button>
-</div>
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Rubros" Descripcion="Grupos de conceptos para leer los reportes de un vistazo, por ejemplo Servicios o Comida.">
+        <button class="btn btn-primary" @onclick="Nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nuevo rubro</button>
+    </EncabezadoPagina>
 
-<div class="row mb-3">
-    <div class="col-md-4">
-        <select class="form-select" @bind="filtroActivo">
-            <option value="">Todos</option>
-            <option value="true">Solo activos</option>
-            <option value="false">Solo inactivos</option>
-        </select>
-    </div>
-    <div class="col-md-3">
-        <button class="btn btn-secondary w-100" @onclick="Cargar">Filtrar</button>
-    </div>
-</div>
-
-@if (rubros is null)
-{
-    <p>Cargando...</p>
-}
-else if (!rubros.Any())
-{
-    <div class="alert alert-info">No hay rubros cargados.</div>
-}
-else
-{
-    <table class="table table-hover table-bordered table-sm">
-        <thead class="table-dark">
-            <tr>
-                <th>Nombre</th>
-                <th>Descripcion</th>
-                <th>Estado</th>
-                <th class="text-center">Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var r in rubros)
+    <div class="ui-filtros">
+        <div class="ui-seg" role="radiogroup" aria-label="Estado">
+            @foreach (var (valor, texto) in OpcionesEstado)
             {
-                <tr>
-                    <td>@r.Nombre</td>
-                    <td>@(string.IsNullOrWhiteSpace(r.Descripcion) ? "-" : r.Descripcion)</td>
-                    <td>
-                        <span class="badge @(r.Activo ? "bg-primary" : "bg-secondary")">
-                            @(r.Activo ? "Activo" : "Inactivo")
-                        </span>
-                    </td>
-                    <td class="text-center">
-                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => Editar(r.Id)">Editar</button>
-                        <button class="btn btn-sm btn-outline-info me-1" @onclick="() => AsignarConceptos(r.Id)">Conceptos</button>
-                        <button class="btn btn-sm @(r.Activo ? "btn-outline-warning" : "btn-outline-success")"
-                                @onclick="() => ToggleActivo(r)">
-                            @(r.Activo ? "Desactivar" : "Activar")
-                        </button>
-                    </td>
-                </tr>
+                <button type="button" role="radio" aria-checked="@(filtroActivo == valor ? "true" : "false")"
+                        class="ui-seg-op @(filtroActivo == valor ? "activo" : "")" @onclick="() => CambiarFiltro(valor)">@texto</button>
             }
-        </tbody>
-    </table>
-}
+        </div>
+    </div>
 
-@if (!string.IsNullOrWhiteSpace(mensaje))
-{
-    <div class="alert alert-success mt-3">@mensaje</div>
-}
+    @if (!string.IsNullOrWhiteSpace(mensaje))
+    {
+        <div class="ui-aviso" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>@mensaje</div>
+    }
+
+    @if (rubros is null)
+    {
+        <p class="ui-muted">Cargando rubros…</p>
+    }
+    else if (!rubros.Any())
+    {
+        <EstadoVacio Icono="tags" Mensaje="No hay rubros para mostrar.">
+            <button class="btn btn-primary" @onclick="Nuevo">Crear un rubro</button>
+        </EstadoVacio>
+    }
+    else
+    {
+        <section class="ui-panel sin-relleno">
+            <div class="table-responsive">
+                <table class="ui-tabla">
+                    <thead>
+                        <tr>
+                            <th scope="col">Rubro</th>
+                            <th scope="col">Descripción</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="acciones"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in rubros)
+                        {
+                            <tr class="@(r.Activo ? "" : "inactiva")">
+                                <th scope="row">@r.Nombre</th>
+                                <td class="tenue">@(string.IsNullOrWhiteSpace(r.Descripcion) ? "—" : r.Descripcion)</td>
+                                <td><span class="ui-etiqueta @(r.Activo ? "activo" : "")">@(r.Activo ? "Activo" : "Inactivo")</span></td>
+                                <td class="acciones">
+                                    <button class="ui-accion" @onclick="() => AsignarConceptos(r.Id)">Conceptos</button>
+                                    <button class="ui-accion" @onclick="() => Editar(r.Id)">Editar</button>
+                                    <button class="ui-accion neutra" @onclick="() => ToggleActivo(r)">@(r.Activo ? "Desactivar" : "Activar")</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
 
 @code {
+    private static readonly (string Valor, string Texto)[] OpcionesEstado = [("true", "Activos"), ("false", "Inactivos"), ("", "Todos")];
+
     private List<Rubro>? rubros;
     private string filtroActivo = "true";
     private string mensaje = string.Empty;
 
     protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task CambiarFiltro(string valor)
+    {
+        filtroActivo = valor;
+        await Cargar();
+    }
 
     private async Task Cargar()
     {
@@ -101,9 +106,11 @@ else
     private async Task ToggleActivo(Rubro rubro)
     {
         await RubroService.ToggleActivoAsync(rubro.Id);
-        mensaje = $"Rubro '{rubro.Nombre}' {(rubro.Activo ? "desactivado" : "activado")} correctamente.";
+        mensaje = $"Rubro {rubro.Nombre} {(rubro.Activo ? "desactivado" : "activado")}.";
         await Cargar();
-        await Task.Delay(3000);
+        StateHasChanged();
+        await Task.Delay(4000);
         mensaje = string.Empty;
+        StateHasChanged();
     }
 }
