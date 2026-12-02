@@ -15,7 +15,7 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Forward headers from reverse proxy (Fly.io terminates HTTPS at edge)
+// El proxy del hosting termina HTTPS: tomar esquema e IP originales de los encabezados X-Forwarded-*
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -99,8 +99,11 @@ builder.Services.AddScoped<BlazorApp1_Gtos.Services.PresupuestoPersonalService>(
 builder.Services.AddScoped<BlazorApp1_Gtos.Services.SeguimientoGastoService>();
 
 // Blazor
+// Las pantallas interactivas corren en el navegador (proyecto BlazorApp1_Gtos.Client).
+// El servidor solo renderiza el layout y las páginas estáticas (login, registro, error)
+// y atiende la API. No hay circuitos ni WebSockets.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveWebAssemblyComponents();
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddControllersWithViews();
@@ -172,7 +175,6 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseForwardedHeaders();
-app.UseWebSockets();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -182,7 +184,8 @@ app.MapStaticAssets();
 app.MapControllers();
 app.MapApi();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveWebAssemblyRenderMode()
+    .AddAdditionalAssemblies(typeof(BlazorApp1_Gtos.Client.Api.ApiBase).Assembly);
 
 app.Run();
 

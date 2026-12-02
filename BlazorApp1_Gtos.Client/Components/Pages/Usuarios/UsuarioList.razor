@@ -1,0 +1,83 @@
+@page "/usuarios"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject UsuarioApi UsuarioService
+
+<PageTitle>Usuarios</PageTitle>
+
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Usuarios" Descripcion="Los integrantes de la familia que pueden ingresar a la app." />
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="ui-aviso" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>@mensaje</div>
+    }
+
+    @if (usuarios is null)
+    {
+        <p class="ui-muted">Cargando usuarios…</p>
+    }
+    else if (!usuarios.Any())
+    {
+        <EstadoVacio Icono="people" Mensaje="Todavía no hay usuarios registrados." />
+    }
+    else
+    {
+        <section class="ui-panel sin-relleno">
+            <div class="table-responsive">
+                <table class="ui-tabla">
+                    <thead>
+                        <tr>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Ingresa con</th>
+                            <th scope="col">Alta</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="acciones"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in usuarios)
+                        {
+                            <tr class="@(u.Activo ? "" : "inactiva")">
+                                <th scope="row">@u.NombreCompleto</th>
+                                <td class="tenue">@u.Email</td>
+                                <td>@(u.ConGoogle ? "Google" : "Email y contraseña")</td>
+                                <td class="tenue">@Formato.Fecha(u.FechaAlta.ToLocalTime())</td>
+                                <td><span class="ui-etiqueta @(u.Activo ? "activo" : "peligro")">@(u.Activo ? "Activo" : "Inactivo")</span></td>
+                                <td class="acciones">
+                                    <button class="ui-accion @(u.Activo ? "peligro" : "")" @onclick="() => ToggleActivo(u)">
+                                        @(u.Activo ? "Desactivar" : "Activar")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private List<UsuarioDto>? usuarios;
+    private string mensaje = "";
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task Cargar()
+    {
+        usuarios = await UsuarioService.GetAllAsync();
+    }
+
+    private async Task ToggleActivo(UsuarioDto usuario)
+    {
+        var nuevoEstado = await UsuarioService.ToggleActivoAsync(usuario.Id);
+        mensaje = $"{usuario.NombreCompleto} quedó {(nuevoEstado ? "activo" : "inactivo")}.";
+        await Cargar();
+        StateHasChanged();
+        await Task.Delay(4000);
+        mensaje = "";
+        StateHasChanged();
+    }
+}

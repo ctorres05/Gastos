@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="BlazorApp1_Gtos.Client/BlazorApp1_Gtos.Client.csproj" />
   <Project Path="BlazorApp1_Gtos.Shared/BlazorApp1_Gtos.Shared.csproj" />
   <Project Path="BlazorApp1_Gtos/BlazorApp1_Gtos.csproj" />
 </Solution>

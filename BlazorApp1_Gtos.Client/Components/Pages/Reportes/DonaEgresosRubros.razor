@@ -1,0 +1,153 @@
+@page "/reportes/dona-egresos-rubros"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject PresupuestoApi PresupuestoService
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>Egresos por rubro</PageTitle>
+
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Egresos por rubro" Descripcion="En qué se fue la plata del mes, rubro por rubro.">
+        <SelectorPeriodo Mes="mes" Anio="anio" Cambio="CambiarPeriodo" />
+    </EncabezadoPagina>
+
+    @if (datos is null)
+    {
+        <p class="ui-muted">Cargando egresos…</p>
+    }
+    else if (!datos.Any())
+    {
+        <EstadoVacio Icono="pie-chart" Mensaje="@($"No hay egresos registrados en {Formato.Periodo(mes, anio)}.")" />
+    }
+    else
+    {
+        var total = datos.Sum(d => d.EgresosReales);
+
+        <div class="dona-grid ui-cargando @(cargando ? "activo" : "")">
+            <section class="ui-panel">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Distribución</h2>
+                </div>
+                <div class="ui-grafico alto">
+                    <canvas id="donaRubros" role="img" aria-label="Gráfico de egresos por rubro"></canvas>
+                </div>
+            </section>
+
+            <section class="ui-panel sin-relleno">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Detalle</h2>
+                    <span class="ui-muted">@Formato.Pesos(total) en total</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="ui-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col">Rubro</th>
+                                <th scope="col" class="num">Egresos</th>
+                                <th scope="col" class="num">Parte</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < datos.Count; i++)
+                            {
+                                var d = datos[i];
+                                var pct = total > 0 ? d.EgresosReales / total * 100 : 0;
+                                <tr>
+                                    <th scope="row">
+                                        <span class="ui-muestra me-2" style="background:@Paleta[i % Paleta.Length]" aria-hidden="true"></span>
+                                        @if (d.RubroId.HasValue)
+                                        {
+                                            <a href="/reportes/detalle-concepto?rubroId=@d.RubroId&mes=@mes&anio=@anio">@d.RubroNombre</a>
+                                        }
+                                        else
+                                        {
+                                            @d.RubroNombre
+                                        }
+                                    </th>
+                                    <td class="num">@Formato.Pesos(d.EgresosReales)</td>
+                                    <td class="num tenue">@Formato.Porcentaje(pct)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row">Total</th>
+                                <td class="num">@Formato.Pesos(total)</td>
+                                <td class="num">100 %</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private List<ResumenRubroDto>? datos;
+    private int mes = DateTime.Now.Month;
+    private int anio = DateTime.Now.Year;
+    private bool cargando;
+    private bool graficoListo;
+
+    // Paleta categórica de la app: tonos diferenciables y sobrios, en orden de mayor a menor egreso.
+    private static readonly string[] Paleta =
+    [
+        "#1e40af", "#0f766e", "#b45309", "#7c3aed", "#be123c",
+        "#0369a1", "#4d7c0f", "#c2410c", "#475569", "#a21caf",
+        "#60a5fa", "#2dd4bf", "#fbbf24", "#a78bfa", "#fb7185"
+    ];
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (graficoListo)
+        {
+            graficoListo = false;
+            await RenderizarGrafico();
+        }
+    }
+
+    private async Task CambiarPeriodo((int Mes, int Anio) periodo)
+    {
+        (mes, anio) = periodo;
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        var todos = await PresupuestoService.GetResumenPorRubroAsync(anio, mes);
+        datos = todos.Where(r => r.EgresosReales > 0).OrderByDescending(r => r.EgresosReales).ToList();
+        cargando = false;
+        graficoListo = true;
+    }
+
+    private async Task RenderizarGrafico()
+    {
+        if (datos is null || !datos.Any())
+        {
+            await JS.InvokeVoidAsync("sagfCharts.destruir", "donaRubros");
+            return;
+        }
+
+        var labels = datos.Select(d => d.RubroNombre).ToArray();
+        var values = datos.Select(d => (double)d.EgresosReales).ToArray();
+        var colors = datos.Select((_, i) => Paleta[i % Paleta.Length]).ToArray();
+
+        await JS.InvokeVoidAsync("sagfCharts.crearDona", "donaRubros", labels, values, colors);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("sagfCharts.destruir", "donaRubros");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

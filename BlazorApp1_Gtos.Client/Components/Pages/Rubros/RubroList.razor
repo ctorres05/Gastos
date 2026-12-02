@@ -1,0 +1,116 @@
+@page "/rubros"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject RubroApi RubroService
+@inject NavigationManager Nav
+
+<PageTitle>Rubros</PageTitle>
+
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Rubros" Descripcion="Grupos de conceptos para leer los reportes de un vistazo, por ejemplo Servicios o Comida.">
+        <button class="btn btn-primary" @onclick="Nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i>Nuevo rubro</button>
+    </EncabezadoPagina>
+
+    <div class="ui-filtros">
+        <div class="ui-seg" role="radiogroup" aria-label="Estado">
+            @foreach (var (valor, texto) in OpcionesEstado)
+            {
+                <button type="button" role="radio" aria-checked="@(filtroActivo == valor ? "true" : "false")"
+                        class="ui-seg-op @(filtroActivo == valor ? "activo" : "")" @onclick="() => CambiarFiltro(valor)">@texto</button>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(mensaje))
+    {
+        <div class="ui-aviso" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>@mensaje</div>
+    }
+
+    @if (rubros is null)
+    {
+        <p class="ui-muted">Cargando rubros…</p>
+    }
+    else if (!rubros.Any())
+    {
+        <EstadoVacio Icono="tags" Mensaje="No hay rubros para mostrar.">
+            <button class="btn btn-primary" @onclick="Nuevo">Crear un rubro</button>
+        </EstadoVacio>
+    }
+    else
+    {
+        <section class="ui-panel sin-relleno">
+            <div class="table-responsive">
+                <table class="ui-tabla">
+                    <thead>
+                        <tr>
+                            <th scope="col">Rubro</th>
+                            <th scope="col">Descripción</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="acciones"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in rubros)
+                        {
+                            <tr class="@(r.Activo ? "" : "inactiva")">
+                                <th scope="row">@r.Nombre</th>
+                                <td class="tenue">@(string.IsNullOrWhiteSpace(r.Descripcion) ? "—" : r.Descripcion)</td>
+                                <td><span class="ui-etiqueta @(r.Activo ? "activo" : "")">@(r.Activo ? "Activo" : "Inactivo")</span></td>
+                                <td class="acciones">
+                                    <button class="ui-accion" @onclick="() => AsignarConceptos(r.Id)">Conceptos</button>
+                                    <button class="ui-accion" @onclick="() => Editar(r.Id)">Editar</button>
+                                    <button class="ui-accion neutra" @onclick="() => ToggleActivo(r)">@(r.Activo ? "Desactivar" : "Activar")</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private static readonly (string Valor, string Texto)[] OpcionesEstado = [("true", "Activos"), ("false", "Inactivos"), ("", "Todos")];
+
+    private List<Rubro>? rubros;
+    private string filtroActivo = "true";
+    private string mensaje = string.Empty;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task CambiarFiltro(string valor)
+    {
+        filtroActivo = valor;
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        bool? activo = filtroActivo switch
+        {
+            "true" => true,
+            "false" => false,
+            _ => null
+        };
+
+        rubros = await RubroService.GetAllAsync(activo);
+    }
+
+    private void Nuevo() => Nav.NavigateTo("/rubros/nuevo");
+
+    private void Editar(int id) => Nav.NavigateTo($"/rubros/editar/{id}");
+
+    private void AsignarConceptos(int id) => Nav.NavigateTo($"/rubros/{id}/conceptos");
+
+    private async Task ToggleActivo(Rubro rubro)
+    {
+        await RubroService.ToggleActivoAsync(rubro.Id);
+        mensaje = $"Rubro {rubro.Nombre} {(rubro.Activo ? "desactivado" : "activado")}.";
+        await Cargar();
+        StateHasChanged();
+        await Task.Delay(4000);
+        mensaje = string.Empty;
+        StateHasChanged();
+    }
+}

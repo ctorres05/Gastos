@@ -1,0 +1,106 @@
+@page "/reportes/resumen-rubros"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject PresupuestoApi PresupuestoService
+
+<PageTitle>Resumen por rubro</PageTitle>
+
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Resumen por rubro" Descripcion="Ingresos, egresos y balance real del mes agrupados por rubro.">
+        <SelectorPeriodo Mes="mes" Anio="anio" Cambio="CambiarPeriodo" />
+    </EncabezadoPagina>
+
+    @if (resumen is null)
+    {
+        <p class="ui-muted">Cargando resumen…</p>
+    }
+    else if (!resumen.Any())
+    {
+        <EstadoVacio Icono="calendar3" Mensaje="@($"No hay presupuesto cargado para {Formato.Periodo(mes, anio)}.")">
+            <a class="btn btn-primary" href="presupuestos">Ir a presupuestos</a>
+        </EstadoVacio>
+    }
+    else
+    {
+        var totIng = resumen.Sum(r => r.IngresosReales);
+        var totEgr = resumen.Sum(r => r.EgresosReales);
+        var totBal = resumen.Sum(r => r.BalanceReal);
+
+        <div class="ui-pila ui-cargando @(cargando ? "activo" : "")">
+            <dl class="ui-cifras">
+                <div><dt>Ingresos</dt><dd class="pos">@Formato.Pesos(totIng)</dd></div>
+                <div><dt>Egresos</dt><dd>@Formato.Pesos(totEgr)</dd></div>
+                <div><dt>Balance</dt><dd class="@(totBal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBal)</dd></div>
+            </dl>
+
+            <section class="ui-panel sin-relleno">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2">Rubros</h2>
+                    <span class="ui-muted">Tocá un rubro para ver el detalle de sus conceptos.</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="ui-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col">Rubro</th>
+                                <th scope="col" class="num">Ingresos</th>
+                                <th scope="col" class="num">Egresos</th>
+                                <th scope="col" class="num">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in resumen)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        @if (r.RubroId.HasValue)
+                                        {
+                                            <a href="/reportes/detalle-concepto?rubroId=@r.RubroId&mes=@mes&anio=@anio">@r.RubroNombre</a>
+                                        }
+                                        else
+                                        {
+                                            @r.RubroNombre
+                                        }
+                                    </th>
+                                    <td class="num @(r.IngresosReales > 0 ? "pos" : "tenue")">@Formato.Pesos(r.IngresosReales)</td>
+                                    <td class="num">@Formato.Pesos(r.EgresosReales)</td>
+                                    <td class="num @(r.BalanceReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(r.BalanceReal)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row">Total</th>
+                                <td class="num">@Formato.Pesos(totIng)</td>
+                                <td class="num">@Formato.Pesos(totEgr)</td>
+                                <td class="num @(totBal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBal)</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private List<ResumenRubroDto>? resumen;
+    private int mes = DateTime.Now.Month;
+    private int anio = DateTime.Now.Year;
+    private bool cargando;
+
+    protected override async Task OnInitializedAsync() => await Cargar();
+
+    private async Task CambiarPeriodo((int Mes, int Anio) periodo)
+    {
+        (mes, anio) = periodo;
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        cargando = true;
+        resumen = await PresupuestoService.GetResumenPorRubroAsync(anio, mes);
+        cargando = false;
+    }
+}

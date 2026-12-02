@@ -44,14 +44,49 @@ public class AuthController : Controller
         return Redirect($"/login?error=Credenciales incorrectas.{encodedReturnUrl}");
     }
 
-    // GET /auth/login-directo — usado tras el registro desde Blazor
-    [HttpGet("login-directo")]
-    public async Task<IActionResult> LoginDirecto(string email, string password)
+    // POST /auth/registro — crea la cuenta con email y contraseña e inicia sesión.
+    // Se hace acá (y no en Blazor) porque iniciar sesión necesita escribir la cookie
+    // en una respuesta HTTP. Ante un error vuelve a /registro con el mensaje y los datos
+    // ya cargados (nunca la contraseña).
+    [HttpPost("registro")]
+    [IgnoreAntiforgeryToken]
+    public async Task<IActionResult> Registro(string? nombreCompleto, string? email, string? password, string? confirmPassword)
     {
-        var result = await _signInManager.PasswordSignInAsync(email, password, isPersistent: false, lockoutOnFailure: false);
-        if (result.Succeeded)
-            return Redirect("/");
-        return Redirect("/login?error=Error al iniciar sesión tras el registro.");
+        nombreCompleto = nombreCompleto?.Trim() ?? "";
+        email = email?.Trim() ?? "";
+
+        var errores = new List<string>();
+        if (string.IsNullOrWhiteSpace(nombreCompleto))
+            errores.Add("El nombre completo es obligatorio.");
+        if (string.IsNullOrWhiteSpace(email))
+            errores.Add("El email es obligatorio.");
+        if (string.IsNullOrWhiteSpace(password))
+            errores.Add("La contraseña es obligatoria.");
+        if (password != confirmPassword)
+            errores.Add("Las contraseñas no coinciden.");
+        if (email.Length > 0 && !EmailEstaAutorizado(email))
+            errores.Add("Este email no está autorizado para registrarse en la aplicación.");
+
+        if (errores.Count == 0)
+        {
+            var user = new ApplicationUser
+            {
+                UserName = email,
+                Email = email,
+                NombreCompleto = nombreCompleto,
+                Activo = true
+            };
+            var result = await _userManager.CreateAsync(user, password!);
+            if (result.Succeeded)
+            {
+                await _signInManager.SignInAsync(user, isPersistent: false);
+                return Redirect("/");
+            }
+            errores.AddRange(result.Errors.Select(e => e.Description));
+        }
+
+        var query = string.Join("&", errores.Select(e => "error=" + Uri.EscapeDataString(e)));
+        return Redirect($"/registro?{query}&nombre={Uri.EscapeDataString(nombreCompleto)}&email={Uri.EscapeDataString(email)}");
     }
 
     // GET /auth/google-login — redirige al proveedor Google

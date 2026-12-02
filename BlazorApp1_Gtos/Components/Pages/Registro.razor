@@ -1,11 +1,9 @@
 @page "/registro"
 @layout EmptyLayout
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
-@rendermode InteractiveServer
-@inject UserManager<ApplicationUser> UserManager
-@inject NavigationManager Nav
-@inject IConfiguration Config
-@using Microsoft.AspNetCore.Identity
+
+@* Página estática: el formulario se envía a /auth/registro (AuthController), que crea la
+   cuenta e inicia sesión. Si algo falla, vuelve acá con los errores en la URL. *@
 
 <PageTitle>Crear cuenta — SAGF</PageTitle>
 
@@ -21,11 +19,11 @@
 
         <h1 class="ui-acceso-titulo">Crear cuenta</h1>
 
-        @if (errores.Any())
+        @if (error is { Length: > 0 })
         {
             <div class="alert alert-danger" role="alert">
                 <ul class="mb-0 ps-3">
-                    @foreach (var e in errores)
+                    @foreach (var e in error)
                     {
                         <li>@e</li>
                     }
@@ -33,82 +31,32 @@
             </div>
         }
 
-        <div class="ui-form">
+        <form method="post" action="/auth/registro" class="ui-form">
             <div>
                 <label class="form-label" for="reg-nombre">Nombre completo<span class="ui-requerido">*</span></label>
-                <input id="reg-nombre" type="text" class="form-control" @bind="nombreCompleto" maxlength="100" autocomplete="name" />
+                <input id="reg-nombre" type="text" class="form-control" name="nombreCompleto" value="@nombre" required maxlength="100" autocomplete="name" />
             </div>
             <div>
                 <label class="form-label" for="reg-email">Email<span class="ui-requerido">*</span></label>
-                <input id="reg-email" type="email" class="form-control" @bind="email" autocomplete="email" />
+                <input id="reg-email" type="email" class="form-control" name="email" value="@email" required autocomplete="email" />
             </div>
             <div>
                 <label class="form-label" for="reg-pass">Contraseña<span class="ui-requerido">*</span></label>
-                <input id="reg-pass" type="password" class="form-control" @bind="password" autocomplete="new-password" />
+                <input id="reg-pass" type="password" class="form-control" name="password" required autocomplete="new-password" />
             </div>
             <div>
                 <label class="form-label" for="reg-pass2">Repetí la contraseña<span class="ui-requerido">*</span></label>
-                <input id="reg-pass2" type="password" class="form-control" @bind="confirmPassword" autocomplete="new-password" />
+                <input id="reg-pass2" type="password" class="form-control" name="confirmPassword" required autocomplete="new-password" />
             </div>
-            <button class="btn btn-primary w-100" @onclick="Registrar" disabled="@registrando">
-                @(registrando ? "Creando cuenta…" : "Crear cuenta")
-            </button>
-        </div>
+            <button type="submit" class="btn btn-primary w-100">Crear cuenta</button>
+        </form>
 
         <p class="ui-acceso-pie">¿Ya tenés cuenta? <a href="/login">Ingresá</a></p>
     </main>
 </div>
 
 @code {
-    private string nombreCompleto = "";
-    private string email = "";
-    private string password = "";
-    private string confirmPassword = "";
-    private List<string> errores = [];
-    private bool registrando = false;
-
-    private async Task Registrar()
-    {
-        errores = [];
-
-        if (string.IsNullOrWhiteSpace(nombreCompleto))
-            errores.Add("El nombre completo es obligatorio.");
-        if (string.IsNullOrWhiteSpace(email))
-            errores.Add("El email es obligatorio.");
-        if (string.IsNullOrWhiteSpace(password))
-            errores.Add("La contraseña es obligatoria.");
-        if (password != confirmPassword)
-            errores.Add("Las contraseñas no coinciden.");
-
-        // Validar email autorizado
-        var autorizados = Config.GetSection("EmailsAutorizados").Get<List<string>>() ?? [];
-        if (autorizados.Count > 0 && !autorizados.Any(e => e.Equals(email, StringComparison.OrdinalIgnoreCase)))
-            errores.Add("Este email no está autorizado para registrarse en la aplicación.");
-
-        if (errores.Any()) return;
-
-        registrando = true;
-
-        var user = new ApplicationUser
-        {
-            UserName = email,
-            Email = email,
-            NombreCompleto = nombreCompleto,
-            Activo = true
-        };
-
-        var result = await UserManager.CreateAsync(user, password);
-
-        if (result.Succeeded)
-        {
-            // No se puede llamar SignInAsync desde Blazor Server (cookies ya enviadas)
-            // Redirigir al controlador que hace el login
-            Nav.NavigateTo($"/auth/login-directo?email={Uri.EscapeDataString(email)}&password={Uri.EscapeDataString(password)}", forceLoad: true);
-        }
-        else
-        {
-            errores = result.Errors.Select(e => e.Description).ToList();
-            registrando = false;
-        }
-    }
+    [SupplyParameterFromQuery] public string[]? error { get; set; }
+    [SupplyParameterFromQuery] public string? nombre { get; set; }
+    [SupplyParameterFromQuery] public string? email { get; set; }
 }

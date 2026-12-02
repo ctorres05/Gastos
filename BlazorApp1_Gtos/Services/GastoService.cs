@@ -26,6 +26,7 @@ public class GastoService
     {
         var gasto = await _db.Gastos
             .Include(g => g.Concepto)
+            .Include(g => g.PresupuestoMensual) // GastoForm usa su año y mes al editar
             .FirstOrDefaultAsync(g => g.Id == id);
         if (gasto is not null)
             await CompletarNombresAsync([gasto]);

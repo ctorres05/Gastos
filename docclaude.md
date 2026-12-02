@@ -1,7 +1,7 @@
 # docclaude.md — Guía del proyecto SAGF para hacer modificaciones
 
 > **SAGF – Sistema de Administración de Gastos Familiares**
-> Actualizado el 17/11/2026, después del rediseño de la interfaz.
+> Actualizado el 02/12/2026, después de migrar la interfaz a Blazor WebAssembly.
 > Objetivo: que cualquier persona (o agente de IA) pueda entender cómo está armada la app y **dónde tocar para hacer cambios sin tener que leer el código**. Si algo de este documento deja de coincidir con el código, el código manda: corregí el documento.
 
 ---
@@ -25,7 +25,8 @@ Es **multiusuario y familiar**: conceptos, rubros, presupuestos y gastos son **c
 
 | Capa | Tecnología |
 |---|---|
-| UI + backend | **Blazor Web App, Interactive Server** (.NET 9, `net9.0`) |
+| Interfaz | **Blazor WebAssembly** (.NET 9): las pantallas corren en el navegador (proyecto `BlazorApp1_Gtos.Client`) |
+| Backend | ASP.NET Core 9 (proyecto `BlazorApp1_Gtos`): sirve la interfaz, el layout y las páginas estáticas, y una **API** `/api/*` (minimal API) sobre los servicios |
 | ORM | Entity Framework Core 9 |
 | Base de datos | **PostgreSQL** vía `Npgsql.EntityFrameworkCore.PostgreSQL` 9.0.4 (Neon en producción; local o Neon en desarrollo) |
 | Autenticación | ASP.NET Core Identity (email y contraseña) + Google OAuth (opcional) |
@@ -55,21 +56,32 @@ BlazorApp1_Gtos/                    ← raíz del repo de la app (este archivo)
     ├── Program.cs                  ← configuración, DI, auth, creación de BD
     ├── appsettings.json            ← config (credenciales vacías; se inyectan por env vars)
     ├── appsettings.Development.json← connection string local o de Neon (ignorado por git)
-    ├── Controllers/AuthController.cs  ← login/logout/Google (MVC, fuera de Blazor)
+    ├── Api/ApiEndpoints.cs         ← API /api/* que usa la interfaz (ver sección 5.1)
+    ├── Controllers/AuthController.cs  ← login/logout/registro/Google (MVC, fuera de Blazor)
     ├── Data/ApplicationDbContext.cs   ← DbContext + configuración del modelo
-    ├── Models/                     ← entidades y DTOs de reportes
+    ├── Models/ApplicationUser.cs   ← usuario de Identity (no viaja al navegador)
     ├── Services/                   ← lógica de negocio (una clase por módulo)
     ├── Components/
     │   ├── App.razor               ← <head>: fuentes, íconos, Bootstrap, app.css, Chart.js
     │   ├── Routes.razor, _Imports.razor
-    │   ├── Layout/                 ← MainLayout (barra lateral + superior), EmptyLayout (login), NavMenu, ReconnectModal
-    │   ├── Pages/                  ← una carpeta por módulo (List + Form), cada una con su .razor.css si lo necesita
-    │   └── Shared/                 ← componentes reutilizables y Formato.cs (ver sección 7)
+    │   ├── Layout/                 ← MainLayout (barra lateral + superior), EmptyLayout (login), NavMenu
+    │   └── Pages/                  ← solo páginas estáticas: Login, Registro, Error, NotFound
     └── wwwroot/
         ├── app.css                 ← sistema visual (tokens, tema de Bootstrap, clases ui-*)
         ├── js/charts.js            ← funciones de gráficos (window.sagfCharts)
         └── lib/                    ← Bootstrap (ignorado por git, pero necesario: ver .gcloudignore)
+BlazorApp1_Gtos.Client/             ← interfaz WebAssembly (corre en el navegador)
+    ├── Program.cs                  ← HttpClient + registro de los clientes de la API
+    ├── Api/ApiBase.cs, Clientes.cs ← ConceptoApi, GastoApi, ... (mismos métodos que los servicios)
+    └── Components/
+        ├── Pages/                  ← una carpeta por módulo (List + Form), cada una con su .razor.css si lo necesita
+        └── Shared/                 ← componentes reutilizables (ver sección 7)
+BlazorApp1_Gtos.Shared/             ← lo que usan servidor y cliente
+    ├── Models/                     ← entidades, DTOs de reportes, UsuarioDto, cuerpos de la API
+    └── Formato.cs                  ← formatos de montos, meses y fechas
 ```
+
+Referencias: servidor → Client → Shared. El servidor renderiza el layout (barra lateral y superior) y cada pantalla interactiva se monta como componente WebAssembly dentro de él. No hay circuitos ni WebSockets.
 
 ---
 
@@ -132,11 +144,26 @@ Todos se registran como `Scoped` en `Program.cs` y reciben el `ApplicationDbCont
 
 Los servicios "por usuario" obtienen el ID con `IHttpContextAccessor` → claim `NameIdentifier` (método privado `GetUsuarioId()`).
 
+Los métodos `Update`/`Actualizar` reciben la entidad tal como llegó del navegador: buscan la de la base y **copian solo los campos editables**, sin hacer `Update()` del objeto recibido. `GastoService` completa `Gasto.UsuarioNombre` (no es columna) con una consulta a la tabla de usuarios; `UsuarioService.GetAllAsync` devuelve `UsuarioDto`, nunca `ApplicationUser`.
+
+### 5.1 API (`Api/ApiEndpoints.cs`) y clientes (`BlazorApp1_Gtos.Client/Api/`)
+
+Las pantallas no usan los servicios directamente: llaman a la API, que a su vez llama al servicio.
+
+- Un grupo por servicio: `/api/conceptos`, `/api/rubros`, `/api/gastos`, `/api/presupuestos`, `/api/presupuesto-personal`, `/api/seguimiento`, `/api/usuarios`. Todo exige sesión (`RequireAuthorization`).
+- Sin sesión la API responde **401** (no redirige); el cliente recarga en `/login?returnUrl=...`.
+- Un `InvalidOperationException` del servicio vuelve como **400** con el mensaje en texto, y el cliente lo relanza como `InvalidOperationException` con ese mensaje: las pantallas lo muestran igual que antes. Otros errores: 500 con un mensaje genérico (el detalle queda en el log).
+- Un GET que no encuentra nada devuelve cuerpo vacío y el cliente lo convierte en `null`.
+- JSON con `ReferenceHandler.IgnoreCycles` en los dos lados. Las listas inversas que ninguna pantalla usa (`Concepto.Detalles`, `Concepto.Gastos`, `PresupuestoMensual.Gastos`) llevan `[JsonIgnore]`.
+- **Seguridad:** el `UsuarioId` de un gasto nuevo lo pone el servidor desde la sesión; los endpoints quitan las propiedades de navegación que llegan en el cuerpo antes de guardar.
+- Cada servicio tiene su cliente (`ConceptoApi`, `RubroApi`, `GastoApi`, `PresupuestoApi`, `PresupuestoPersonalApi`, `SeguimientoApi`, `UsuarioApi`) con **los mismos métodos y firmas** que el servicio. En las páginas se inyecta con el nombre de antes: `@inject ConceptoApi ConceptoService`.
+- Cada pedido a la API usa un `DbContext` nuevo: si una pantalla usa una propiedad de navegación (por ejemplo `gasto.PresupuestoMensual`), el servicio tiene que cargarla con `Include`.
+
 ---
 
 ## 6. Pantallas
 
-Todas las páginas (salvo login y registro) llevan `@attribute [Authorize]` y `@rendermode @(new InteractiveServerRenderMode(prerender: false))`. Sin sesión, `Routes.razor` muestra `RedirectToLogin`.
+Todas las páginas interactivas viven en `BlazorApp1_Gtos.Client/Components/Pages/` y llevan `@attribute [Authorize]` y `@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))`. Sin sesión, `Routes.razor` (en el servidor) muestra `RedirectToLogin`. Login, Registro, Error y NotFound son páginas estáticas del servidor.
 
 ### 6.1 Comportamientos comunes
 
@@ -149,7 +176,7 @@ Todas las páginas (salvo login y registro) llevan `@attribute [Authorize]` y `@
 
 ### 6.2 Catálogo
 
-Componentes en `Components/Pages/`. "Servicios" lista los métodos que usa cada pantalla.
+Componentes en `BlazorApp1_Gtos.Client/Components/Pages/`. "Servicios" lista los métodos que usa cada pantalla (a través de su cliente `XxxApi`).
 
 | Menú | Ruta | Componente | Qué hace | Servicios |
 |---|---|---|---|---|
@@ -174,7 +201,7 @@ Componentes en `Components/Pages/`. "Servicios" lista los métodos que usa cada 
 | — | `/rubros/{RubroId}/conceptos` | `Rubros/RubroConceptos` | Interruptor por concepto que lo agrega o quita del rubro al instante. Búsqueda y filtro Todos/Asignados/Sin asignar. | `RubroService.GetByIdAsync`, `GetConceptosConAsignacionAsync`, `ToggleConceptoAsync` |
 | Usuarios | `/usuarios` | `Usuarios/UsuarioList` | Tabla con email, forma de ingreso (Google o email y contraseña), alta y estado. Activar/desactivar. | `UsuarioService.*` |
 | (público) | `/login?returnUrl=&error=` | `Login` | Google + formulario que hace POST a `/auth/login`. Página estática (sin interactividad). | — |
-| (público) | `/registro` | `Registro` | Alta con nombre, email y contraseña; luego `login-directo`. | `UserManager` |
+| (público) | `/registro` | `Registro` | Formulario estático de alta (nombre, email, contraseña) que se envía a `POST /auth/registro`. | `AuthController.Registro` |
 
 
 ### 6.3 Menú lateral
@@ -185,7 +212,7 @@ Se define como datos en `Components/Layout/NavMenu.razor` (arreglo `Grupos`): ca
 
 ## 7. Sistema de interfaz
 
-Todo el aspecto visual sale de **`wwwroot/app.css`** (global) y de unos pocos componentes en **`Components/Shared/`**. Regla: una pantalla nueva no define colores, bordes ni tipografía propios; usa lo que sigue.
+Todo el aspecto visual sale de **`wwwroot/app.css`** (global) y de unos pocos componentes en **`BlazorApp1_Gtos.Client/Components/Shared/`**. Regla: una pantalla nueva no define colores, bordes ni tipografía propios; usa lo que sigue.
 
 ### 7.1 Tokens (variables CSS en `:root`)
 
@@ -208,7 +235,7 @@ Los colores de Bootstrap (`--bs-primary`, `--bs-success`, `--bs-danger`, `--bs-w
 
 **Significado fijo de los colores:** azul = egreso o acción; verde = ingreso o saldo a favor; rojo = excedido, negativo o borrar; ámbar = alerta.
 
-### 7.2 Componentes compartidos (`Components/Shared/`)
+### 7.2 Componentes compartidos (`BlazorApp1_Gtos.Client/Components/Shared/`)
 
 | Componente | Parámetros | Qué renderiza |
 |---|---|---|
@@ -221,7 +248,7 @@ Los colores de Bootstrap (`--bs-primary`, `--bs-success`, `--bs-danger`, `--bs-w
 | `InputDecimal` | hereda de `InputBase<decimal>`; acepta `id`, `class` y demás atributos | Input de importes con formato `1.234,50`. |
 | `RedirectToLogin` | — | Redirige a `/login?returnUrl=...`. |
 
-**`Formato` (`Components/Shared/Formato.cs`)** — usar siempre en lugar de `ToString("C")` o formatos sueltos:
+**`Formato` (`BlazorApp1_Gtos.Shared/Formato.cs`, namespace `BlazorApp1_Gtos.Components.Shared`)** — usar siempre en lugar de `ToString("C")` o formatos sueltos:
 
 | Método | Resultado |
 |---|---|
@@ -290,7 +317,7 @@ Español rioplatense con voseo ("Cargá", "Elegí"), oraciones con mayúscula so
 
 - El login **no** se hace dentro de Blazor sino con un controlador MVC (`AuthController`, ruta base `/auth`), porque la cookie de Identity necesita una respuesta HTTP real:
   - `POST /auth/login` — email + contraseña (cookie persistente).
-  - `GET /auth/login-directo` — se usa justo después del registro.
+  - `POST /auth/registro` — valida la lista blanca, crea la cuenta e inicia sesión. Si falla vuelve a `/registro?error=...` con el nombre y el email (nunca la contraseña).
   - `GET /auth/google-login` → `GET /auth/google-callback` — Google OAuth; si el usuario no existe se crea solo.
   - `POST|GET /auth/logout` (botón "Cerrar sesión" de la barra superior).
 - **Lista blanca de emails:** `appsettings.json → EmailsAutorizados`. Si la lista está vacía, entra cualquiera. Se valida en el login local y en el de Google.
@@ -364,24 +391,25 @@ En `Program.cs`, al iniciar:
 ## 11. Cómo hacer modificaciones típicas
 
 ### Agregar un campo a una entidad existente
-1. Agregar la propiedad en `Models/<Entidad>.cs`.
+1. Agregar la propiedad en `BlazorApp1_Gtos.Shared/Models/<Entidad>.cs`.
 2. Si necesita índice, precisión decimal o largo máximo, configurarlo en `ApplicationDbContext.OnModelCreating`.
 3. **Actualizar la base a mano**: con `EnsureCreated()` y sin migraciones, una base **existente (Neon) no se actualiza sola**. Correr `ALTER TABLE "Tabla" ADD COLUMN "Campo" ...` en Neon (y en la base local), o adoptar migraciones de EF (`dotnet ef migrations add Inicial` + cambiar `EnsureCreated()` por `Migrate()`).
-4. Exponer el campo en el servicio y en el `Form`/`List` correspondiente.
+4. Si es editable, copiarlo en el método `Update`/`Actualizar` del servicio (copia campo por campo) y mostrarlo en el `Form`/`List` correspondiente.
 
 ### Agregar una entidad / módulo nuevo (ej. "Cuentas")
-1. `Models/Cuenta.cs` + `public DbSet<Cuenta> Cuentas => Set<Cuenta>();` y su configuración en `ApplicationDbContext`.
+1. `BlazorApp1_Gtos.Shared/Models/Cuenta.cs` + `public DbSet<Cuenta> Cuentas => Set<Cuenta>();` y su configuración en `ApplicationDbContext`.
 2. Crear la tabla en la base existente (punto anterior).
 3. `Services/CuentaService.cs` siguiendo el patrón de `RubroService`; registrarlo en `Program.cs` con `AddScoped`.
-4. Páginas `Components/Pages/Cuentas/CuentaList.razor` y `CuentaForm.razor` con las plantillas de abajo.
-5. Agregar una línea al arreglo `Grupos` de `NavMenu.razor` y, si corresponde, un acceso en `Home.razor` (arreglo `Grupos` del inicio).
+4. Endpoints en `Api/ApiEndpoints.cs` (`MapCuentas(api.MapGroup("/cuentas"))`) y cliente `CuentaApi` en `BlazorApp1_Gtos.Client/Api/Clientes.cs`, registrado en el `Program.cs` del cliente.
+5. Páginas `BlazorApp1_Gtos.Client/Components/Pages/Cuentas/CuentaList.razor` y `CuentaForm.razor` con las plantillas de abajo.
+6. Agregar una línea al arreglo `Grupos` de `NavMenu.razor` y, si corresponde, un acceso en `Home.razor` (arreglo `Grupos` del inicio).
 
 **Plantilla de listado:**
 ```razor
 @page "/cuentas"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-@rendermode @(new InteractiveServerRenderMode(prerender: false))
-@inject CuentaService CuentaService
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject CuentaApi CuentaService
 @inject NavigationManager Nav
 
 <PageTitle>Cuentas</PageTitle>
@@ -455,9 +483,9 @@ En `Program.cs`, al iniciar:
 ```
 
 ### Agregar un reporte
-1. DTO en `Models/`.
-2. Método de consulta en el servicio (los reportes de presupuesto viven en `PresupuestoService`).
-3. Página en `Components/Pages/Reportes/` con `EncabezadoPagina` + `SelectorPeriodo`, cifras en `ui-cifras` y tabla `ui-tabla`. Línea en el grupo "Reportes" de `NavMenu.razor`.
+1. DTO en `BlazorApp1_Gtos.Shared/Models/`.
+2. Método de consulta en el servicio (los reportes de presupuesto viven en `PresupuestoService`), su endpoint en `Api/ApiEndpoints.cs` y el método equivalente en el cliente (`Clientes.cs`).
+3. Página en `BlazorApp1_Gtos.Client/Components/Pages/Reportes/` con `EncabezadoPagina` + `SelectorPeriodo`, cifras en `ui-cifras` y tabla `ui-tabla`. Línea en el grupo "Reportes" de `NavMenu.razor`.
 4. Si lleva gráfico: función en `window.sagfCharts` (colores de los tokens: `#1e40af`, `#15803d`, `#be123c`, `#94a3b8`), `<div class="ui-grafico"><canvas id="..."></canvas></div>` y el patrón de la sección 7.4.
 
 ### Datos por usuario
@@ -483,7 +511,8 @@ Agregarlo a `EmailsAutorizados` en `appsettings.json` (o por variable de entorno
 | 8 | Dependencias por CDN | Chart.js, Public Sans y Bootstrap Icons se cargan de internet. Sin conexión: sin gráficos, fuente del sistema y sin íconos. Se podrían servir desde `wwwroot/lib`. | `Components/App.razor` |
 | 9 | Data Protection en `/tmp` | En Cloud Run se pierden las claves al reiniciar y hay que volver a iniciar sesión. | `Program.cs` |
 | 10 | Docs de planificación | `Documentacion/` (especificaciones, casos de uso, planificación) describe el diseño original; puede mencionar cosas que no se implementaron, como roles. Lo implementado es lo que figura en este documento. | `Documentacion/` |
-| 11 | `DbContext` en Blazor Server | Servicios `Scoped` comparten un `DbContext` por circuito; dos operaciones async simultáneas en la misma página pueden fallar ("A second operation was started on this context"). Si aparece, migrar a `IDbContextFactory`. | `Program.cs`, servicios |
+| 11 | Primera carga más pesada | La primera vez se descarga el runtime de .NET para WebAssembly (algunos MB; después queda en caché). Las pantallas no se prerenderizan (`prerender: false`), así que hasta que arranca se ve el layout sin contenido. | `Program.cs` del cliente, páginas |
+| 15 | Redirecciones con `returnUrl` | `AuthController` hace `Redirect(returnUrl)` sin validar que sea una URL local. Conviene usar `LocalRedirect` o `Url.IsLocalUrl`. | `Controllers/AuthController.cs` |
 | 12 | Tablas anchas en celular | Comparativo anual (8 columnas) y Resumen mensual requieren desplazamiento horizontal en pantallas chicas. Alternativa: tarjetas apiladas en móvil. | `Reportes/ComparativoAnual`, `ResumenMensual` |
 | 13 | Guardado en cada clic | Seguimiento de gastos escribe la configuración en la base en cada cambio de selección. Con pocos usuarios no importa. | `SeguimientoGastos.razor` |
 | 14 | `NombreMes` locales | `PresupuestoPersonalList/Form` y `PresupuestoForm` todavía tienen su propio `NombreMes` (para mensajes y etiquetas de gráficos). Se pueden reemplazar por `Formato.NombreMes`. | esas páginas |

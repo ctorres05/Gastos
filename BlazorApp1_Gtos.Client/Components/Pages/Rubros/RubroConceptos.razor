@@ -1,0 +1,121 @@
+@page "/rubros/{RubroId:int}/conceptos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject RubroApi RubroService
+@inject NavigationManager Nav
+
+<PageTitle>Conceptos del rubro</PageTitle>
+
+<div class="ui-pagina">
+    @if (rubro is null)
+    {
+        <p class="ui-muted">Cargando rubro…</p>
+    }
+    else
+    {
+        <EncabezadoPagina Titulo="@($"Conceptos de {rubro.Nombre}")"
+                          Descripcion="Marcá los conceptos que forman parte de este rubro. Los cambios se guardan al instante."
+                          VolverA="/rubros" VolverTexto="Rubros" />
+
+        <div class="ui-filtros">
+            <div class="ui-filtros-grupo">
+                <input type="search" class="form-control form-control-sm ui-buscar" placeholder="Buscar concepto"
+                       aria-label="Buscar concepto" @bind="busqueda" @bind:event="oninput" />
+                <div class="ui-seg" role="radiogroup" aria-label="Mostrar">
+                    @foreach (var (valor, texto) in OpcionesVista)
+                    {
+                        <button type="button" role="radio" aria-checked="@(vista == valor ? "true" : "false")"
+                                class="ui-seg-op @(vista == valor ? "activo" : "")" @onclick="() => vista = valor">@texto</button>
+                    }
+                </div>
+            </div>
+            <span class="ui-muted">@conceptos.Count(c => c.Asignado) de @conceptos.Count asignados</span>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(mensaje))
+        {
+            <div class="ui-aviso" role="status"><i class="bi bi-check-circle" aria-hidden="true"></i>@mensaje</div>
+        }
+
+        var lista = Filtrados.ToList();
+        if (lista.Count == 0)
+        {
+            <EstadoVacio Icono="list-ul" Mensaje="Ningún concepto coincide con los filtros." />
+        }
+        else
+        {
+            <section class="ui-panel sin-relleno">
+                <div class="table-responsive">
+                    <table class="ui-tabla">
+                        <thead>
+                            <tr>
+                                <th scope="col">Concepto</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col" class="acciones">En el rubro</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in lista)
+                            {
+                                <tr class="@(c.Activo ? "" : "inactiva")">
+                                    <th scope="row">@c.ConceptoNombre</th>
+                                    <td><Etiqueta Tipo="c.Tipo" /></td>
+                                    <td><span class="ui-etiqueta @(c.Activo ? "activo" : "")">@(c.Activo ? "Activo" : "Inactivo")</span></td>
+                                    <td class="acciones">
+                                        <div class="form-check form-switch d-inline-block mb-0">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="asig-@c.ConceptoId"
+                                                   checked="@c.Asignado" @onchange="() => Toggle(c)"
+                                                   aria-label="@($"{c.ConceptoNombre} en el rubro")" />
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private static readonly (string Valor, string Texto)[] OpcionesVista = [("", "Todos"), ("si", "Asignados"), ("no", "Sin asignar")];
+
+    [Parameter] public int RubroId { get; set; }
+
+    private Rubro? rubro;
+    private List<ConceptoAsignacionRubroDto> conceptos = [];
+    private string mensaje = string.Empty;
+    private string busqueda = "";
+    private string vista = "";
+
+    private IEnumerable<ConceptoAsignacionRubroDto> Filtrados => conceptos
+        .Where(c => vista == "" || (vista == "si") == c.Asignado)
+        .Where(c => string.IsNullOrWhiteSpace(busqueda) || c.ConceptoNombre.Contains(busqueda.Trim(), StringComparison.CurrentCultureIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        rubro = await RubroService.GetByIdAsync(RubroId);
+        await CargarConceptos();
+    }
+
+    private async Task CargarConceptos()
+    {
+        conceptos = await RubroService.GetConceptosConAsignacionAsync(RubroId);
+    }
+
+    private async Task Toggle(ConceptoAsignacionRubroDto concepto)
+    {
+        var ahoraAsignado = await RubroService.ToggleConceptoAsync(RubroId, concepto.ConceptoId);
+        mensaje = ahoraAsignado
+            ? $"{concepto.ConceptoNombre} se agregó al rubro."
+            : $"{concepto.ConceptoNombre} se quitó del rubro.";
+
+        await CargarConceptos();
+        StateHasChanged();
+        await Task.Delay(3000);
+        mensaje = string.Empty;
+        StateHasChanged();
+    }
+}

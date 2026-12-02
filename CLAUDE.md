@@ -6,7 +6,7 @@ SAGF (Sistema de Administración de Gastos Familiares): app web de presupuesto y
 
 ## Comandos
 
-El proyecto .NET está en `BlazorApp1_Gtos/` (subcarpeta del mismo nombre). La solución es `BlazorApp1_Gtos.slnx`.
+La solución `BlazorApp1_Gtos.slnx` tiene tres proyectos: `BlazorApp1_Gtos/` (servidor, el que se ejecuta), `BlazorApp1_Gtos.Client/` (interfaz WebAssembly) y `BlazorApp1_Gtos.Shared/` (modelos y `Formato`).
 
 ```bash
 cd BlazorApp1_Gtos
@@ -23,18 +23,21 @@ docker build -t sagf .          # desde la raíz del repo (Dockerfile expone 808
 
 ## Arquitectura
 
-**Blazor Web App, Interactive Server, .NET 9**, monolito de una sola capa: páginas Razor → servicios → `ApplicationDbContext` (EF Core 9 + Npgsql). No hay repositorios ni API REST.
+**Blazor Web App con interfaz WebAssembly, .NET 9** (WASM alojado): las pantallas corren en el navegador y llaman a una API del mismo servidor. Flujo: página (Client) → `XxxApi` (Client) → `/api/*` (`Api/ApiEndpoints.cs`) → servicio → `ApplicationDbContext` (EF Core 9 + Npgsql). No hay repositorios ni circuitos/WebSockets.
 
-- **Páginas** (`Components/Pages/<Módulo>/`): patrón `XxxList.razor` + `XxxForm.razor` (el Form atiende `/nuevo` y `/editar/{Id:int}`). Toda página protegida lleva:
+- **Páginas** (`BlazorApp1_Gtos.Client/Components/Pages/<Módulo>/`): patrón `XxxList.razor` + `XxxForm.razor` (el Form atiende `/nuevo` y `/editar/{Id:int}`). Toda página protegida lleva:
   ```razor
   @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-  @rendermode @(new InteractiveServerRenderMode(prerender: false))
+  @rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
   ```
-  Los items nuevos de menú van en `Components/Layout/NavMenu.razor`.
-- **Servicios** (`Services/`): una clase concreta por módulo, sin interfaces, registrada `AddScoped` en `Program.cs`, que recibe el `DbContext` por constructor. Los reportes de presupuesto (resumen mensual, por rubro, comparativo anual) viven en `PresupuestoService`; el aporte por usuario está en `GastoService`.
+  El layout (`MainLayout`, `NavMenu`) y las páginas estáticas (Login, Registro, Error, NotFound) quedan en el servidor. Los items nuevos de menú van en `BlazorApp1_Gtos/Components/Layout/NavMenu.razor`.
+- **API** (`BlazorApp1_Gtos/Api/ApiEndpoints.cs`): minimal API, un grupo por servicio, todo con `RequireAuthorization`. Sin sesión responde 401; un `InvalidOperationException` del servicio vuelve como 400 con el mensaje. Cada servicio tiene su cliente en `BlazorApp1_Gtos.Client/Api/Clientes.cs` (`ConceptoApi`, `GastoApi`, ...) con **los mismos métodos y firmas**; en las páginas se inyecta con el nombre del servicio (`@inject ConceptoApi ConceptoService`). Un método nuevo de servicio necesita su endpoint y su método en el cliente.
+- **Nada de Identity en el navegador**: los modelos viven en `BlazorApp1_Gtos.Shared` y no referencian `ApplicationUser`. Para mostrar usuarios se usa `UsuarioDto`; el nombre de quien cargó un gasto va en `Gasto.UsuarioNombre` (`[NotMapped]`). El `UsuarioId` de lo que se crea lo pone el servidor desde la sesión.
+- **Entidades que llegan del navegador**: los `Update`/`Actualizar` de los servicios copian solo los campos editables sobre la entidad de la base (no usar `_db.Update(entidadRecibida)`). Cada pedido usa un `DbContext` nuevo: si una pantalla necesita una navegación, el servicio la carga con `Include`.
+- **Servicios** (`BlazorApp1_Gtos/Services/`): una clase concreta por módulo, sin interfaces, registrada `AddScoped` en `Program.cs`, que recibe el `DbContext` por constructor. Los reportes de presupuesto (resumen mensual, por rubro, comparativo anual) viven en `PresupuestoService`; el aporte por usuario está en `GastoService`.
 - **Gráficos**: Chart.js 4.4.0 por CDN (`App.razor`) + funciones en `window.sagfCharts` (`wwwroot/js/charts.js`), invocadas con `JS.InvokeVoidAsync("sagfCharts.<fn>", ...)` desde `OnAfterRenderAsync`. Cada `<canvas>` va dentro de un `<div class="ui-grafico">` (alto fijo; `maintainAspectRatio` está desactivado globalmente).
-- **Interfaz**: hay un sistema visual común. Los tokens (colores, radios, fuente Public Sans) y las clases `ui-*` están en `wwwroot/app.css`; los íconos son Bootstrap Icons por CDN (`<i class="bi bi-...">`). Toda página nueva usa `<div class="ui-pagina">` + `<EncabezadoPagina>`, y, según corresponda, `<SelectorPeriodo>` (mes o año), `<EstadoVacio>`, `<BarraUso>` y `<Etiqueta>` (en `Components/Shared`). Las tablas van con `class="ui-tabla"` dentro de `ui-panel sin-relleno`; las acciones de fila son `ui-accion`. Montos, meses y fechas se formatean con `Formato` (`Components/Shared/Formato.cs`), nunca con `ToString("C")`. Los estilos propios de una pantalla van en su `.razor.css`.
-- **Autenticación**: el login/logout NO ocurre en Blazor sino en `Controllers/AuthController.cs` (MVC, rutas `/auth/*`), porque la cookie de Identity necesita una respuesta HTTP real. `Login.razor` hace un POST de formulario a `/auth/login`. Google OAuth solo se registra si `Authentication:Google:ClientId/ClientSecret` tienen valor. `EmailsAutorizados` en `appsettings.json` es una lista blanca (si está vacía, entra cualquiera). No hay roles, y el login no revisa `ApplicationUser.Activo`.
+- **Interfaz**: hay un sistema visual común. Los tokens (colores, radios, fuente Public Sans) y las clases `ui-*` están en `wwwroot/app.css`; los íconos son Bootstrap Icons por CDN (`<i class="bi bi-...">`). Toda página nueva usa `<div class="ui-pagina">` + `<EncabezadoPagina>`, y, según corresponda, `<SelectorPeriodo>` (mes o año), `<EstadoVacio>`, `<BarraUso>` y `<Etiqueta>` (en `BlazorApp1_Gtos.Client/Components/Shared`). Las tablas van con `class="ui-tabla"` dentro de `ui-panel sin-relleno`; las acciones de fila son `ui-accion`. Montos, meses y fechas se formatean con `Formato` (`BlazorApp1_Gtos.Shared/Formato.cs`), nunca con `ToString("C")`. Los estilos propios de una pantalla van en su `.razor.css`.
+- **Autenticación**: el login/logout NO ocurre en Blazor sino en `Controllers/AuthController.cs` (MVC, rutas `/auth/*`), porque la cookie de Identity necesita una respuesta HTTP real. `Login.razor` y `Registro.razor` son formularios estáticos que hacen POST a `/auth/login` y `/auth/registro`. Google OAuth solo se registra si `Authentication:Google:ClientId/ClientSecret` tienen valor. `EmailsAutorizados` en `appsettings.json` es una lista blanca (si está vacía, entra cualquiera). No hay roles, y el login no revisa `ApplicationUser.Activo`.
 
 ### Modelo de dominio (lo que no es obvio)
 
@@ -46,8 +49,9 @@ docker build -t sagf .          # desde la raíz del repo (Dockerfile expone 808
 
 ## Base de datos
 
-- PostgreSQL (Neon en producción). Connection string: `ConnectionStrings:DefaultConnection`. Si está vacía, `Program.cs` usa `Host=localhost;Database=sagf;Username=postgres;Password=postgres`. En Cloud Run llega por la variable de entorno `ConnectionStrings__DefaultConnection`. Los secretos van en `appsettings.Development.json` (ignorado por git) o en variables de entorno, nunca en `appsettings.json`.
-- **El esquema se crea con `EnsureCreated()`, sin migraciones.** Si cambiás el modelo (`Models/` o `ApplicationDbContext.OnModelCreating`), una base existente **no se actualiza**: hay que aplicar el `ALTER TABLE`/`CREATE TABLE` a mano en Neon (y en la base local) o proponer al usuario adoptar migraciones de EF.
+- PostgreSQL (Neon en producción). Ojo: `appsettings.Development.json` apunta a Neon (producción); para probar, pasar otra base con la variable `ConnectionStrings__DefaultConnection`.
+- Los modelos están en `BlazorApp1_Gtos.Shared/Models/`, salvo `ApplicationUser` (servidor). Connection string: `ConnectionStrings:DefaultConnection`. Si está vacía, `Program.cs` usa `Host=localhost;Database=sagf;Username=postgres;Password=postgres`. En Cloud Run llega por la variable de entorno `ConnectionStrings__DefaultConnection`. Los secretos van en `appsettings.Development.json` (ignorado por git) o en variables de entorno, nunca en `appsettings.json`.
+- **El esquema se crea con `EnsureCreated()`, sin migraciones.** Si cambiás el modelo (`BlazorApp1_Gtos.Shared/Models/` o `ApplicationDbContext.OnModelCreating`), una base existente **no se actualiza**: hay que aplicar el `ALTER TABLE`/`CREATE TABLE` a mano en Neon (y en la base local) o proponer al usuario adoptar migraciones de EF.
 - En cada arranque, `Program.cs` realinea las secuencias de identidad de Postgres (necesario porque los datos vinieron de SQLite con IDs explícitos, vía `migrar_a_neon.py`).
 - `Npgsql.EnableLegacyTimestampBehavior` está activado. Al guardar fechas de inputs, el código usa `DateTime.SpecifyKind(fecha, DateTimeKind.Utc)`; mantener ese patrón para evitar `DbUpdateException`.
 - Al arrancar, `Program.cs` también crea la tabla `SeguimientosGastos` si falta (`CREATE TABLE IF NOT EXISTS`), porque se agregó al modelo después de crear la base de Neon. Es el patrón a seguir si se agrega otra tabla sin adoptar migraciones.

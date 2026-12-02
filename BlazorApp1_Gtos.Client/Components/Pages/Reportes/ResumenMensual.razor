@@ -1,0 +1,256 @@
+@page "/reportes/resumen-mensual"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject PresupuestoApi PresupuestoService
+
+<PageTitle>Resumen mensual</PageTitle>
+
+<div class="ui-pagina">
+    <EncabezadoPagina Titulo="Resumen mensual"
+                      Descripcion="Cómo vienen los ingresos y egresos del mes contra lo presupuestado.">
+        <SelectorPeriodo Mes="mes" Anio="anio" Cambio="CambiarPeriodo" />
+    </EncabezadoPagina>
+
+    @if (!string.IsNullOrEmpty(errorMsg))
+    {
+        <div class="alert alert-danger" role="alert">@errorMsg</div>
+    }
+
+    @if (resumen is null)
+    {
+        <p class="ui-muted">Cargando resumen…</p>
+    }
+    else if (!resumen.Any())
+    {
+        <EstadoVacio Icono="calendar3" Mensaje="@($"No hay presupuesto cargado para {Formato.Periodo(mes, anio)}. Cargalo para poder ver el resumen.")">
+            <a class="btn btn-primary" href="presupuestos">Ir a presupuestos</a>
+        </EstadoVacio>
+    }
+    else
+    {
+        var ingresos = resumen.Where(r => r.Tipo == TipoConcepto.Ingreso).Sum(r => r.Gastado);
+        var egresos = resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Gastado);
+        var balance = ingresos - egresos;
+        var escala = Math.Max(Math.Max(ingresos, egresos), 1);
+
+        <div class="ui-pila ui-cargando @(cargando ? "activo" : "")">
+            <section class="ui-panel res-balance" aria-label="Balance del mes">
+                <p class="res-frase">
+                    @if (ingresos == 0 && egresos == 0)
+                    {
+                        <span>Todavía no hay movimientos cargados en @Formato.NombreMes(mes).</span>
+                    }
+                    else if (balance >= 0)
+                    {
+                        <span>@(EsMesActual ? "Por ahora te sobran" : "Te sobraron") <strong class="pos">@Formato.Pesos(balance)</strong> este mes.</span>
+                    }
+                    else
+                    {
+                        <span>Gastaste <strong class="neg">@Formato.Pesos(-balance)</strong> más de lo que ingresó este mes.</span>
+                    }
+                </p>
+
+                <dl class="res-flujo">
+                    <div class="res-flujo-fila">
+                        <dt>Ingresos</dt>
+                        <dd>
+                            <div class="res-flujo-barra"><div class="ing" style="width:@Ancho(ingresos, escala)%"></div></div>
+                            <span class="res-flujo-monto">@Formato.Pesos(ingresos)</span>
+                        </dd>
+                    </div>
+                    <div class="res-flujo-fila">
+                        <dt>Egresos</dt>
+                        <dd>
+                            <div class="res-flujo-barra"><div class="egr @(balance < 0 ? "excedido" : "")" style="width:@Ancho(egresos, escala)%"></div></div>
+                            <span class="res-flujo-monto">@Formato.Pesos(egresos)</span>
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
+            <div class="ui-seg res-vista" role="tablist" aria-label="Agrupar por">
+                <button type="button" role="tab" aria-selected="@(!verPorRubro ? "true" : "false")"
+                        class="ui-seg-op @(!verPorRubro ? "activo" : "")" @onclick="() => verPorRubro = false">Por concepto</button>
+                <button type="button" role="tab" aria-selected="@(verPorRubro ? "true" : "false")"
+                        class="ui-seg-op @(verPorRubro ? "activo" : "")" @onclick="() => verPorRubro = true">Por rubro</button>
+            </div>
+
+            @if (!verPorRubro)
+            {
+                @foreach (var tipo in new[] { TipoConcepto.Egreso, TipoConcepto.Ingreso })
+                {
+                    // Igual que antes: solo se listan los conceptos que tuvieron movimientos en el mes.
+                    var filas = resumen.Where(r => r.Tipo == tipo && r.Gastado != 0).ToList();
+                    if (filas.Count == 0) continue;
+                    var esIngreso = tipo == TipoConcepto.Ingreso;
+
+                    <section class="ui-panel sin-relleno">
+                        <div class="ui-panel-head">
+                            <h2 class="ui-h2 @(esIngreso ? "ingreso" : "egreso")">@(esIngreso ? "Ingresos" : "Egresos")</h2>
+                            <span class="ui-muted">@Formato.Pesos(filas.Sum(r => r.Gastado)) de @Formato.Pesos(filas.Sum(r => r.Presupuestado)) previstos</span>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="ui-tabla">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Concepto</th>
+                                        <th scope="col" class="num">Real</th>
+                                        <th scope="col" class="num">Previsto</th>
+                                        <th scope="col" class="ui-col-barra">@(esIngreso ? "Cobrado" : "Usado")</th>
+                                        <th scope="col" class="num">Diferencia</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var r in filas)
+                                    {
+                                        // Diferencia = previsto - real. En egresos, negativo es malo; en ingresos, negativo es bueno.
+                                        var mal = esIngreso ? r.Diferencia > 0 : r.Diferencia < 0;
+                                        <tr>
+                                            <th scope="row">@r.ConceptoNombre</th>
+                                            <td class="num">@Formato.Pesos(r.Gastado)</td>
+                                            <td class="num tenue">@Formato.Pesos(r.Presupuestado)</td>
+                                            <td class="ui-col-barra"><BarraUso Porcentaje="@(r.Presupuestado == 0 ? null : r.PorcentajeEjecucion)" EsIngreso="esIngreso" /></td>
+                                            <td class="num @(mal ? "neg" : "pos")">@Diferencia(r.Diferencia, esIngreso)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                }
+
+                <p class="ui-nota res-nota">La marca vertical de cada barra indica el 100 % de lo previsto.</p>
+            }
+            else
+            {
+                <section class="ui-panel sin-relleno">
+                    <div class="ui-panel-head">
+                        <h2 class="ui-h2">Por rubro</h2>
+                        <span class="ui-muted">Tocá un rubro para ver el detalle de sus conceptos.</span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="ui-tabla">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Rubro</th>
+                                    <th scope="col" class="num">Egresos</th>
+                                    <th scope="col" class="num">Previsto</th>
+                                    <th scope="col" class="ui-col-barra">Usado</th>
+                                    <th scope="col" class="num">Ingresos</th>
+                                    <th scope="col" class="num">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var rb in resumenRubro!)
+                                {
+                                    decimal? pct = rb.EgresosPresupuestados == 0 ? null
+                                        : Math.Round(rb.EgresosReales / rb.EgresosPresupuestados * 100, 1);
+                                    <tr>
+                                        <th scope="row">
+                                            @if (rb.RubroId.HasValue)
+                                            {
+                                                <a href="/reportes/detalle-concepto?rubroId=@rb.RubroId&mes=@mes&anio=@anio">@rb.RubroNombre</a>
+                                            }
+                                            else
+                                            {
+                                                @rb.RubroNombre
+                                            }
+                                        </th>
+                                        <td class="num">@Formato.Pesos(rb.EgresosReales)</td>
+                                        <td class="num tenue">@Formato.Pesos(rb.EgresosPresupuestados)</td>
+                                        <td class="ui-col-barra"><BarraUso Porcentaje="pct" /></td>
+                                        <td class="num">@Formato.Pesos(rb.IngresosReales)</td>
+                                        <td class="num @(rb.BalanceReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(rb.BalanceReal)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                @{
+                                    var totEgrPres = resumenRubro!.Sum(rb => rb.EgresosPresupuestados);
+                                    var totEgrReal = resumenRubro!.Sum(rb => rb.EgresosReales);
+                                    var totBal = resumenRubro!.Sum(rb => rb.BalanceReal);
+                                    decimal? pctTotal = totEgrPres == 0 ? null : Math.Round(totEgrReal / totEgrPres * 100, 1);
+                                }
+                                <tr>
+                                    <th scope="row">Total</th>
+                                    <td class="num">@Formato.Pesos(totEgrReal)</td>
+                                    <td class="num tenue">@Formato.Pesos(totEgrPres)</td>
+                                    <td class="ui-col-barra"><BarraUso Porcentaje="pctTotal" /></td>
+                                    <td class="num">@Formato.Pesos(resumenRubro!.Sum(rb => rb.IngresosReales))</td>
+                                    <td class="num @(totBal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBal)</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </section>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    // Permite abrir un mes puntual, por ejemplo desde el listado de presupuestos.
+    [SupplyParameterFromQuery(Name = "mes")] public int? MesQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "anio")] public int? AnioQuery { get; set; }
+
+    private List<ResumenConceptoDto>? resumen;
+    private List<ResumenRubroDto>? resumenRubro;
+    private int mes = DateTime.Now.Month;
+    private int anio = DateTime.Now.Year;
+    private bool cargando;
+    private bool verPorRubro;
+    private string? errorMsg;
+
+    private bool EsMesActual => mes == DateTime.Now.Month && anio == DateTime.Now.Year;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (MesQuery is >= 1 and <= 12 && AnioQuery is > 2000)
+            (mes, anio) = (MesQuery.Value, AnioQuery.Value);
+
+        await Cargar();
+    }
+
+    private async Task CambiarPeriodo((int Mes, int Anio) periodo)
+    {
+        (mes, anio) = periodo;
+        await Cargar();
+    }
+
+    private async Task Cargar()
+    {
+        // Mientras carga se deja visible el mes anterior (atenuado) para que la pantalla no salte.
+        cargando = true;
+        errorMsg = null;
+        try
+        {
+            var nuevoResumen = await PresupuestoService.GetResumenMensualAsync(anio, mes);
+            resumenRubro = await PresupuestoService.GetResumenPorRubroAsync(anio, mes);
+            resumen = nuevoResumen;
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"No se pudo cargar el resumen: {ex.Message}";
+            resumen ??= [];
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    // Texto de la diferencia (previsto - real) contado desde lo que le importa al usuario.
+    private static string Diferencia(decimal dif, bool esIngreso)
+    {
+        if (dif == 0) return "Justo";
+        var monto = Formato.Pesos(Math.Abs(dif));
+        return esIngreso
+            ? (dif < 0 ? $"+{monto}" : $"−{monto}")
+            : (dif > 0 ? $"{monto} libres" : $"{monto} de más");
+    }
+
+    private static string Ancho(decimal valor, decimal escala) =>
+        (valor / escala * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}
