@@ -51,7 +51,13 @@ public class RubroService
 
     public async Task UpdateAsync(Rubro rubro)
     {
-        _db.Rubros.Update(rubro);
+        // La entidad llega del navegador (JSON): se copian solo los campos editables sobre la
+        // que está en la base, así no se pisan relaciones ni datos que el cliente no debe cambiar.
+        var existente = await _db.Rubros.FindAsync(rubro.Id)
+            ?? throw new InvalidOperationException("El rubro ya no existe.");
+        existente.Nombre = rubro.Nombre;
+        existente.Descripcion = rubro.Descripcion;
+        existente.Activo = rubro.Activo;
         await _db.SaveChangesAsync();
     }
 

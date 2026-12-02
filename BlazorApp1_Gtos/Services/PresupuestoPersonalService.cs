@@ -74,12 +74,21 @@ public class PresupuestoPersonalService
 
     public async Task ActualizarAsync(PresupuestoPersonal presupuesto)
     {
+        // Se busca por Id y por usuario: así nadie puede editar un objetivo ajeno
+        // aunque mande un Id que no es suyo.
         var usuarioId = GetUsuarioId();
-        if (presupuesto.UsuarioId != usuarioId)
-            throw new InvalidOperationException("No puedes editar un presupuesto que no te pertenece.");
+        var existente = await _db.PresupuestosPersonales
+            .FirstOrDefaultAsync(p => p.Id == presupuesto.Id && p.UsuarioId == usuarioId)
+            ?? throw new InvalidOperationException("No puedes editar un presupuesto que no te pertenece.");
 
-        presupuesto.FechaActualizacion = DateTime.UtcNow;
-        _db.PresupuestosPersonales.Update(presupuesto);
+        existente.Nombre = presupuesto.Nombre;
+        existente.Descripcion = presupuesto.Descripcion;
+        existente.MontoObjetivo = presupuesto.MontoObjetivo;
+        existente.MontoActual = presupuesto.MontoActual;
+        existente.Mes = presupuesto.Mes;
+        existente.Anio = presupuesto.Anio;
+        existente.Estado = presupuesto.Estado;
+        existente.FechaActualizacion = DateTime.UtcNow;
         await _db.SaveChangesAsync();
     }
 

@@ -50,7 +50,14 @@ public class ConceptoService
 
     public async Task UpdateAsync(Concepto concepto)
     {
-        _db.Conceptos.Update(concepto);
+        // La entidad llega del navegador (JSON): se copian solo los campos editables sobre la
+        // que está en la base, así no se pisan relaciones ni datos que el cliente no debe cambiar.
+        var existente = await _db.Conceptos.FindAsync(concepto.Id)
+            ?? throw new InvalidOperationException("El concepto ya no existe.");
+        existente.Nombre = concepto.Nombre;
+        existente.Tipo = concepto.Tipo;
+        existente.Descripcion = concepto.Descripcion;
+        existente.Activo = concepto.Activo;
         await _db.SaveChangesAsync();
     }
 

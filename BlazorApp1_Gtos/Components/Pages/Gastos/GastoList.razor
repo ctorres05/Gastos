@@ -142,7 +142,7 @@
     [SupplyParameterFromQuery(Name = "anio")] public int? AnioQuery { get; set; }
 
     private List<Gasto>? gastos;
-    private List<ApplicationUser> usuarios = [];
+    private List<UsuarioDto> usuarios = [];
     private int mes = DateTime.Now.Month;
     private int anio = DateTime.Now.Year;
     private string filtroUsuarioId = "";

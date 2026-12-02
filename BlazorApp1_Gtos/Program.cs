@@ -1,3 +1,4 @@
+using BlazorApp1_Gtos.Api;
 using BlazorApp1_Gtos.Components;
 using BlazorApp1_Gtos.Data;
 using BlazorApp1_Gtos.Models;
@@ -44,7 +45,30 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/login";
     options.LogoutPath = "/auth/logout";
     options.AccessDeniedPath = "/login";
+
+    // La API (/api/*) la llama la interfaz WebAssembly con fetch: en lugar de redirigir
+    // al login (que devolvería HTML), responde 401/403 y el cliente decide qué hacer.
+    options.Events.OnRedirectToLogin = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api"))
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        else
+            ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api"))
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        else
+            ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
+
+// JSON de la API: las entidades tienen referencias circulares (Concepto ↔ ConceptoRubro ↔ Rubro).
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles);
 
 builder.Services.AddDataProtection()
     .SetApplicationName("SAGF")
@@ -156,6 +180,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapControllers();
+app.MapApi();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

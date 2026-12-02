@@ -13,9 +13,18 @@ public class UsuarioService
         _userManager = userManager;
     }
 
-    public async Task<List<ApplicationUser>> GetAllAsync() =>
+    public async Task<List<UsuarioDto>> GetAllAsync() =>
         await _userManager.Users
             .OrderBy(u => u.NombreCompleto)
+            .Select(u => new UsuarioDto
+            {
+                Id = u.Id,
+                NombreCompleto = u.NombreCompleto,
+                Email = u.Email,
+                ConGoogle = u.GoogleId != null && u.GoogleId != "",
+                Activo = u.Activo,
+                FechaAlta = u.FechaAlta
+            })
             .ToListAsync();
 
     public async Task<bool> ToggleActivoAsync(string userId)

@@ -70,7 +70,16 @@ public class GastoService
 
     public async Task ActualizarAsync(Gasto gasto)
     {
-        _db.Gastos.Update(gasto);
+        // La entidad llega del navegador (JSON): se copian solo los campos editables sobre la
+        // que está en la base, así no se pisan relaciones ni datos que el cliente no debe cambiar.
+        // El usuario que cargó el gasto no cambia al editarlo.
+        var existente = await _db.Gastos.FindAsync(gasto.Id)
+            ?? throw new InvalidOperationException("El gasto ya no existe.");
+        existente.ConceptoId = gasto.ConceptoId;
+        existente.PresupuestoMensualId = gasto.PresupuestoMensualId;
+        existente.Fecha = gasto.Fecha;
+        existente.Importe = gasto.Importe;
+        existente.Descripcion = gasto.Descripcion;
         await _db.SaveChangesAsync();
     }
 

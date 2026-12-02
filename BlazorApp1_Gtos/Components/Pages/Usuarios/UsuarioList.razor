@@ -1,4 +1,4 @@
-﻿@page "/usuarios"
+@page "/usuarios"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @inject UsuarioService UsuarioService
@@ -42,7 +42,7 @@
                             <tr class="@(u.Activo ? "" : "inactiva")">
                                 <th scope="row">@u.NombreCompleto</th>
                                 <td class="tenue">@u.Email</td>
-                                <td>@(string.IsNullOrEmpty(u.GoogleId) ? "Email y contraseña" : "Google")</td>
+                                <td>@(u.ConGoogle ? "Google" : "Email y contraseña")</td>
                                 <td class="tenue">@Formato.Fecha(u.FechaAlta.ToLocalTime())</td>
                                 <td><span class="ui-etiqueta @(u.Activo ? "activo" : "peligro")">@(u.Activo ? "Activo" : "Inactivo")</span></td>
                                 <td class="acciones">
@@ -60,7 +60,7 @@
 </div>
 
 @code {
-    private List<ApplicationUser>? usuarios;
+    private List<UsuarioDto>? usuarios;
     private string mensaje = "";
 
     protected override async Task OnInitializedAsync() => await Cargar();
@@ -70,7 +70,7 @@
         usuarios = await UsuarioService.GetAllAsync();
     }
 
-    private async Task ToggleActivo(ApplicationUser usuario)
+    private async Task ToggleActivo(UsuarioDto usuario)
     {
         var nuevoEstado = await UsuarioService.ToggleActivoAsync(usuario.Id);
         mensaje = $"{usuario.NombreCompleto} quedó {(nuevoEstado ? "activo" : "inactivo")}.";
