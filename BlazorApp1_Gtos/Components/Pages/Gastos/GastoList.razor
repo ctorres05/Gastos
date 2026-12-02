@@ -92,7 +92,7 @@
                                     <div class="mov-item-texto">
                                         <span class="mov-concepto">@g.Concepto.Nombre</span>
                                         <span class="mov-detalle">
-                                            @g.Usuario.NombreCompleto@(string.IsNullOrWhiteSpace(g.Descripcion) ? "" : $", {g.Descripcion}")
+                                            @g.UsuarioNombre@(string.IsNullOrWhiteSpace(g.Descripcion) ? "" : $", {g.Descripcion}")
                                         </span>
                                     </div>
                                     <span class="mov-importe @(ingreso ? "pos" : "")">@(ingreso ? "+" : "−")@Formato.Pesos(g.Importe)</span>

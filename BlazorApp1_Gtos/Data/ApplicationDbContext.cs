@@ -69,6 +69,12 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.HasIndex(g => g.Fecha);
             e.Property(g => g.Importe).HasColumnType("decimal(18,2)");
             e.Property(g => g.Id).ValueGeneratedOnAdd();
+
+            // Relación con el usuario sin propiedad de navegación (el modelo vive en el
+            // proyecto Shared, que no conoce Identity). El esquema de la base no cambia.
+            e.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(g => g.UsuarioId);
         });
 
         builder.Entity<PresupuestoPersonal>(e =>
@@ -80,7 +86,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             e.Property(p => p.MontoObjetivo).HasColumnType("decimal(18,2)");
             e.Property(p => p.MontoActual).HasColumnType("decimal(18,2)");
 
-            e.HasOne(p => p.Usuario)
+            e.HasOne<ApplicationUser>()
                 .WithMany()
                 .HasForeignKey(p => p.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade);

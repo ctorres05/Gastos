@@ -13,5 +13,8 @@ public class Gasto
 
     public PresupuestoMensual PresupuestoMensual { get; set; } = null!;
     public Concepto Concepto { get; set; } = null!;
-    public ApplicationUser Usuario { get; set; } = null!;
+    // Nombre de quien cargó el movimiento. No es columna: lo completa GastoService.
+    // No se expone ApplicationUser porque viaja al navegador y tiene datos de Identity.
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string UsuarioNombre { get; set; } = string.Empty;
 }

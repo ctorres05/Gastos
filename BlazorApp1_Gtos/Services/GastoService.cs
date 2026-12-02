@@ -14,20 +14,41 @@ public class GastoService
     }
 
     public async Task<List<Gasto>> GetByPeriodoAsync(int anio, int mes) =>
-        await _db.Gastos
+        await CompletarNombresAsync(await _db.Gastos
             .Include(g => g.Concepto)
-            .Include(g => g.Usuario)
             .Include(g => g.PresupuestoMensual)
             .Where(g => g.PresupuestoMensual.Anio == anio && g.PresupuestoMensual.Mes == mes)
             .OrderByDescending(g => g.Fecha)
             .ThenBy(g => g.Concepto.Nombre)
-            .ToListAsync();
+            .ToListAsync());
 
-    public async Task<Gasto?> GetByIdAsync(int id) =>
-        await _db.Gastos
+    public async Task<Gasto?> GetByIdAsync(int id)
+    {
+        var gasto = await _db.Gastos
             .Include(g => g.Concepto)
-            .Include(g => g.Usuario)
             .FirstOrDefaultAsync(g => g.Id == id);
+        if (gasto is not null)
+            await CompletarNombresAsync([gasto]);
+        return gasto;
+    }
+
+    // Completa Gasto.UsuarioNombre con el nombre de quien cargó cada movimiento.
+    // Una sola consulta a la tabla de usuarios para toda la lista.
+    private async Task<List<Gasto>> CompletarNombresAsync(List<Gasto> gastos)
+    {
+        var nombres = await NombresDeUsuariosAsync(gastos.Select(g => g.UsuarioId));
+        foreach (var g in gastos)
+            g.UsuarioNombre = nombres.GetValueOrDefault(g.UsuarioId, "");
+        return gastos;
+    }
+
+    private async Task<Dictionary<string, string>> NombresDeUsuariosAsync(IEnumerable<string> ids)
+    {
+        var distintos = ids.Distinct().ToList();
+        return await _db.Users
+            .Where(u => distintos.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.NombreCompleto);
+    }
 
     public async Task<decimal> GetTotalGastadoConceptoAsync(int presupuestoMensualId, int conceptoId) =>
         await _db.Gastos
@@ -64,29 +85,39 @@ public class GastoService
     }
 
     public async Task<List<Gasto>> GetByPeriodoYConceptoAsync(int anio, int mes, int conceptoId) =>
-        await _db.Gastos
+        await CompletarNombresAsync(await _db.Gastos
             .Include(g => g.Concepto)
-            .Include(g => g.Usuario)
             .Include(g => g.PresupuestoMensual)
             .Where(g => g.PresupuestoMensual.Anio == anio
                      && g.PresupuestoMensual.Mes == mes
                      && g.ConceptoId == conceptoId)
             .OrderByDescending(g => g.Fecha)
+            .ToListAsync());
+
+    public async Task<List<AporteUsuarioDto>> GetAportePorUsuarioAsync(int anio, int mes)
+    {
+        var totales = await _db.Gastos
+            .Where(g => g.PresupuestoMensual.Anio == anio && g.PresupuestoMensual.Mes == mes)
+            .GroupBy(g => new { g.UsuarioId, g.Concepto.Tipo })
+            .Select(g => new
+            {
+                g.Key.UsuarioId,
+                g.Key.Tipo,
+                Total = g.Sum(x => x.Importe),
+                Cantidad = g.Count()
+            })
             .ToListAsync();
 
-    public async Task<List<AporteUsuarioDto>> GetAportePorUsuarioAsync(int anio, int mes) =>
-        await _db.Gastos
-            .Include(g => g.Usuario)
-            .Include(g => g.Concepto)
-            .Where(g => g.PresupuestoMensual.Anio == anio && g.PresupuestoMensual.Mes == mes)
-            .GroupBy(g => new { g.UsuarioId, g.Usuario.NombreCompleto, g.Concepto.Tipo })
-            .Select(g => new AporteUsuarioDto
+        var nombres = await NombresDeUsuariosAsync(totales.Select(t => t.UsuarioId));
+        return totales
+            .Select(t => new AporteUsuarioDto
             {
-                UsuarioNombre = g.Key.NombreCompleto,
-                Tipo = g.Key.Tipo,
-                Total = g.Sum(x => x.Importe),
-                CantidadMovimientos = g.Count()
+                UsuarioNombre = nombres.GetValueOrDefault(t.UsuarioId, ""),
+                Tipo = t.Tipo,
+                Total = t.Total,
+                CantidadMovimientos = t.Cantidad
             })
             .OrderBy(a => a.UsuarioNombre)
-            .ToListAsync();
+            .ToList();
+    }
 }

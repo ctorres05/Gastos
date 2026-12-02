@@ -36,6 +36,4 @@ public class PresupuestoPersonal
     public EstadoPresupuestoPersonal Estado { get; set; } = EstadoPresupuestoPersonal.Activo;
     public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
     public DateTime? FechaActualizacion { get; set; }
-
-    public ApplicationUser Usuario { get; set; } = null!;
 }

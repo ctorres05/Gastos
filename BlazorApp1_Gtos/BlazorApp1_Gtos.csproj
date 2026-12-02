@@ -22,4 +22,8 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\BlazorApp1_Gtos.Shared\BlazorApp1_Gtos.Shared.csproj" />
+  </ItemGroup>
+
 </Project>
