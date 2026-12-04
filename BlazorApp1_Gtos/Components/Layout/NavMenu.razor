@@ -1,14 +1,14 @@
 ﻿<a class="ui-marca" href="">
-    <span class="ui-marca-logo" aria-hidden="true">$</span>
+    <span class="ui-marca-logo" aria-hidden="true"></span>
     <span class="ui-marca-texto">
         <strong>SAGF</strong>
         <small>Gastos familiares</small>
     </span>
 </a>
 
-<input type="checkbox" title="Menú de navegación" aria-label="Abrir o cerrar el menú" class="navbar-toggler" />
-
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+@* En la compu el menú está siempre a la vista. En el celular se abre a pantalla completa
+   con el botón "Más" de la barra inferior (ver js/ui.js). *@
+<div class="nav-scrollable" id="ui-menu">
     <nav aria-label="Menú principal">
         @foreach (var grupo in Grupos)
         {

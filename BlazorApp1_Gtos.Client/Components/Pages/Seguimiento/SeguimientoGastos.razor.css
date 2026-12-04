@@ -67,12 +67,12 @@
 }
 
 .seg-chip:hover {
-    border-color: #94a3b8;
+    border-color: var(--ui-linea-hover);
 }
 
 .seg-chip.marcado {
     background: var(--ui-acento-suave);
-    border-color: #93c5fd;
+    border-color: var(--ui-acento-borde);
     color: var(--ui-acento);
     font-weight: 500;
 }

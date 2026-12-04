@@ -37,6 +37,15 @@ public static class Formato
     /// <summary>"16 de noviembre".</summary>
     public static string FechaLarga(DateTime fecha) => fecha.ToString("d 'de' MMMM", Ar);
 
+    /// <summary>"Hoy", "Ayer" o "16 de noviembre".</summary>
+    public static string DiaCorto(DateTime fecha)
+    {
+        var hoy = DateTime.Today;
+        if (fecha.Date == hoy) return "Hoy";
+        if (fecha.Date == hoy.AddDays(-1)) return "Ayer";
+        return FechaLarga(fecha);
+    }
+
     public static string Porcentaje(decimal valor) => valor.ToString("0", Ar) + " %";
 
     public static string Capitalizar(string texto) =>
