@@ -2,127 +2,201 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
 @inject PresupuestoApi PresupuestoService
+@inject GastoApi GastoService
 
 <PageTitle>Inicio — SAGF</PageTitle>
 
 <div class="ui-pagina">
-    <EncabezadoPagina Titulo="@Formato.Capitalizar(DateTime.Today.ToString("dddd d 'de' MMMM", Formato.Ar))"
-                      Descripcion="Así viene el mes en la economía familiar.">
-        <a class="btn btn-primary" href="gastos/nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i>Cargar gasto</a>
+    <EncabezadoPagina Titulo="@Formato.Capitalizar(hoy.ToString("dddd d 'de' MMMM", Formato.Ar))">
+        <a class="btn btn-primary ini-cargar" href="gastos/nuevo"><i class="bi bi-plus-lg" aria-hidden="true"></i>Cargar gasto</a>
     </EncabezadoPagina>
 
-    <section class="ui-panel ini-mes" aria-label="Resumen del mes">
-        @if (resumen is null)
-        {
-            <p class="ui-muted">Cargando el mes…</p>
-        }
-        else if (!resumen.Any())
-        {
-            <p class="ini-frase">Todavía no hay presupuesto para @Formato.NombreMes(DateTime.Now.Month).</p>
-            <a class="btn btn-outline-secondary" href="presupuestos/nuevo">Crear el presupuesto del mes</a>
-        }
-        else
-        {
-            var ingresos = resumen.Where(r => r.Tipo == TipoConcepto.Ingreso).Sum(r => r.Gastado);
-            var egresos = resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Gastado);
-            var previsto = resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Presupuestado);
-            var balance = ingresos - egresos;
-            decimal? uso = previsto > 0 ? egresos / previsto * 100 : null;
+    @if (conceptos is null)
+    {
+        <p class="ui-muted">Cargando el mes…</p>
+    }
+    else if (!conceptos.Any())
+    {
+        <EstadoVacio Icono="calendar3" Mensaje="@($"Todavía no hay presupuesto para {Formato.NombreMes(hoy.Month)}. Crealo para empezar a cargar los movimientos del mes.")">
+            <a class="btn btn-primary" href="presupuestos/nuevo">Crear el presupuesto de @Formato.NombreMes(hoy.Month)</a>
+        </EstadoVacio>
+    }
+    else
+    {
+        <section class="ini-billete" aria-labelledby="ini-billete-titulo">
+            <p class="ini-eti" id="ini-billete-titulo">
+                @(balance >= 0 ? $"Disponible en {NombreMesMinuscula}" : $"Gastado de más en {NombreMesMinuscula}")
+            </p>
+            <p class="ini-monto @(balance < 0 ? "neg" : "")">@Formato.PesosNegativo(balance)</p>
 
-            <div class="ini-mes-cuerpo">
-                <div>
-                    <p class="ini-frase">
-                        @if (balance >= 0)
-                        {
-                            <span>En @Formato.NombreMes(DateTime.Now.Month) te sobran por ahora <strong class="pos">@Formato.Pesos(balance)</strong>.</span>
-                        }
-                        else
-                        {
-                            <span>En @Formato.NombreMes(DateTime.Now.Month) gastaste <strong class="neg">@Formato.Pesos(-balance)</strong> más de lo que ingresó.</span>
-                        }
-                    </p>
-                    <dl class="ui-cifras">
-                        <div><dt>Ingresos</dt><dd class="pos">@Formato.Pesos(ingresos)</dd></div>
-                        <div><dt>Egresos</dt><dd>@Formato.Pesos(egresos)</dd></div>
-                        <div><dt>Egresos previstos</dt><dd class="tenue">@Formato.Pesos(previsto)</dd></div>
-                    </dl>
-                </div>
+            <dl class="ini-cifras">
+                <div><dt>Entró</dt><dd class="pos">@Formato.Pesos(ingresos)</dd></div>
+                <div><dt>Salió</dt><dd>@Formato.Pesos(egresos)</dd></div>
+                <div><dt>Previsto para gastar</dt><dd>@Formato.Pesos(previsto)</dd></div>
+            </dl>
 
+            @if (uso is not null)
+            {
                 <div class="ini-uso">
-                    <span class="ui-muted">Presupuesto de egresos usado</span>
-                    <BarraUso Porcentaje="uso" />
-                    <a class="ini-link" href="reportes/resumen-mensual">Ver el resumen del mes <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    @* La marca "hoy" muestra cuánto del mes pasó: si la barra la supera, el gasto va adelantado. *@
+                    <div class="ini-pista" role="img"
+                         aria-label="@($"Se usó el {Formato.Porcentaje(uso.Value)} de lo previsto para gastar y pasó el {Formato.Porcentaje(avanceMes)} del mes")">
+                        <div class="ini-relleno @ClaseUso(uso.Value)" style="width:@Ancho(uso.Value)"></div>
+                        <div class="ini-hoy" style="left:@Ancho(avanceMes)"></div>
+                    </div>
+                    <p class="ini-uso-texto">
+                        Usaste el <strong class="@ClaseUso(uso.Value)">@Formato.Porcentaje(uso.Value)</strong> de lo previsto
+                        y pasó el <strong>@Formato.Porcentaje(avanceMes)</strong> del mes.
+                    </p>
                 </div>
-            </div>
-        }
-    </section>
+            }
+        </section>
 
-    <div class="ini-accesos">
-        @foreach (var grupo in Grupos)
-        {
-            <section class="ui-panel sin-relleno">
+        <div class="ini-cols">
+            <section class="ui-panel" aria-labelledby="ini-rubros">
                 <div class="ui-panel-head">
-                    <h2 class="ui-h2">@grupo.Titulo</h2>
+                    <h2 class="ui-h2" id="ini-rubros">Rubros</h2>
+                    <a class="ini-ver" href="reportes/resumen-rubros">Ver todos</a>
                 </div>
-                <ul class="ini-lista">
-                    @foreach (var a in grupo.Accesos)
-                    {
-                        <li>
-                            <a class="ini-acceso" href="@a.Ruta">
-                                <i class="bi bi-@a.Icono ini-icono" aria-hidden="true"></i>
-                                <span>
-                                    <span class="ini-acceso-titulo">@a.Titulo</span>
-                                    <span class="ini-acceso-desc">@a.Descripcion</span>
+                @if (!rubros.Any())
+                {
+                    <p class="ui-muted">Los conceptos del presupuesto todavía no tienen rubros con egresos previstos.</p>
+                }
+                else
+                {
+                    <ul class="ini-rubros">
+                        @foreach (var r in rubros.Take(MaxRubros))
+                        {
+                            var pct = r.EgresosPresupuestados > 0 ? r.EgresosReales / r.EgresosPresupuestados * 100 : (decimal?)null;
+                            var resto = r.EgresosPresupuestados - r.EgresosReales;
+                            <li class="ini-rubro">
+                                <span class="ini-rubro-nombre">@(r.RubroId is null ? "Sin rubro" : r.RubroNombre)</span>
+                                <span class="ini-rubro-montos">@Formato.Pesos(r.EgresosReales) <span class="tenue">de @Formato.Pesos(r.EgresosPresupuestados)</span></span>
+                                <span class="ini-rubro-pista"><span class="ini-relleno @ClaseUso(pct ?? 0)" style="width:@Ancho(pct ?? 100)"></span></span>
+                                <span class="ini-rubro-estado @ClaseUso(pct ?? 0)">
+                                    @if (pct is null)
+                                    {
+                                        <text>Sin previsto</text>
+                                    }
+                                    else if (resto < 0)
+                                    {
+                                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i> <text>Se pasó @Formato.Pesos(-resto)</text>
+                                    }
+                                    else
+                                    {
+                                        <text>Quedan @Formato.Pesos(resto)</text>
+                                    }
                                 </span>
-                            </a>
-                        </li>
+                            </li>
+                        }
+                    </ul>
+                    @if (rubros.Count > MaxRubros)
+                    {
+                        <p class="ui-nota">Se muestran los @MaxRubros que más necesitan atención de @rubros.Count rubros.</p>
                     }
-                </ul>
+                }
             </section>
-        }
-    </div>
+
+            <section class="ui-panel" aria-labelledby="ini-movs">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2" id="ini-movs">Últimos movimientos</h2>
+                    <a class="ini-ver" href="gastos">Ver todos</a>
+                </div>
+                @if (!ultimos.Any())
+                {
+                    <p class="ui-muted">Todavía no se cargó ningún movimiento este mes.</p>
+                }
+                else
+                {
+                    <ul class="ini-movs">
+                        @foreach (var g in ultimos)
+                        {
+                            var esIngreso = g.Concepto?.Tipo == TipoConcepto.Ingreso;
+                            <li>
+                                <a class="ini-mov" href="gastos/editar/@g.Id">
+                                    <span class="ini-mov-concepto">@g.Concepto?.Nombre</span>
+                                    <span class="ini-mov-importe @(esIngreso ? "pos" : "")">
+                                        @(esIngreso ? Formato.PesosConSigno(g.Importe) : Formato.Pesos(g.Importe))
+                                    </span>
+                                    <span class="ini-mov-detalle">@Detalle(g)</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+    }
 </div>
 
 @code {
-    private record Acceso(string Titulo, string Descripcion, string Ruta, string Icono);
-    private record GrupoAccesos(string Titulo, Acceso[] Accesos);
+    private const int MaxRubros = 6;
+    private const int MaxMovimientos = 5;
 
-    private static readonly GrupoAccesos[] Grupos =
-    [
-        new("Día a día",
-        [
-            new("Gastos", "Ver y cargar los movimientos del mes", "gastos", "wallet2"),
-            new("Presupuestos", "Planificar cuánto ingresa y se gasta cada mes", "presupuestos", "calendar3"),
-            new("Seguimiento de gastos", "Presupuestado contra gastado, mes a mes", "seguimiento-gastos", "activity"),
-            new("Mi presupuesto personal", "Tus objetivos de ahorro y pagos", "presupuesto-personal", "person-check"),
-        ]),
-        new("Reportes",
-        [
-            new("Resumen mensual", "Ingresos y egresos contra lo previsto", "reportes/resumen-mensual", "clipboard-data"),
-            new("Egresos por rubro", "En qué se va la plata del mes", "reportes/dona-egresos-rubros", "pie-chart"),
-            new("Aporte por usuario", "Cuánto registró cada integrante", "reportes/aporte-usuario", "people"),
-            new("Comparativo anual", "Los doce meses del año, lado a lado", "reportes/comparativo-anual", "graph-up"),
-        ]),
-        new("Configuración",
-        [
-            new("Conceptos", "Los ingresos y egresos que se usan al cargar", "conceptos", "list-ul"),
-            new("Rubros", "Grupos de conceptos para los reportes", "rubros", "tags"),
-            new("Usuarios", "Integrantes que pueden usar la app", "usuarios", "person-gear"),
-        ]),
-    ];
+    private readonly DateTime hoy = DateTime.Today;
 
-    private List<ResumenConceptoDto>? resumen;
+    private List<ResumenConceptoDto>? conceptos;
+    private List<ResumenRubroDto> rubros = [];
+    private List<Gasto> ultimos = [];
+
+    private decimal ingresos, egresos, previsto, balance, avanceMes;
+    private decimal? uso;
+
+    private string NombreMesMinuscula => Formato.NombreMes(hoy.Month).ToLower(Formato.Ar);
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            resumen = await PresupuestoService.GetResumenMensualAsync(DateTime.Now.Year, DateTime.Now.Month);
+            var tConceptos = PresupuestoService.GetResumenMensualAsync(hoy.Year, hoy.Month);
+            var tRubros = PresupuestoService.GetResumenPorRubroAsync(hoy.Year, hoy.Month);
+            var tGastos = GastoService.GetByPeriodoAsync(hoy.Year, hoy.Month);
+            await Task.WhenAll(tConceptos, tRubros, tGastos);
+
+            Calcular(tConceptos.Result, tRubros.Result, tGastos.Result);
         }
         catch
         {
-            // Si falla, el inicio igual muestra los accesos.
-            resumen = [];
+            // Si falla, el inicio muestra el estado vacío con el acceso para crear el presupuesto.
+            conceptos = [];
         }
+    }
+
+    private void Calcular(List<ResumenConceptoDto> resumen, List<ResumenRubroDto> porRubro, List<Gasto> gastos)
+    {
+        conceptos = resumen;
+        ingresos = resumen.Where(r => r.Tipo == TipoConcepto.Ingreso).Sum(r => r.Gastado);
+        egresos = resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Gastado);
+        previsto = resumen.Where(r => r.Tipo == TipoConcepto.Egreso).Sum(r => r.Presupuestado);
+        balance = ingresos - egresos;
+        uso = previsto > 0 ? egresos / previsto * 100 : null;
+        avanceMes = (decimal)hoy.Day / DateTime.DaysInMonth(hoy.Year, hoy.Month) * 100;
+
+        // Rubros con egresos: primero los que se pasaron, después los más usados.
+        rubros = porRubro
+            .Where(r => r.EgresosPresupuestados > 0 || r.EgresosReales > 0)
+            .OrderByDescending(r => r.EgresosReales > r.EgresosPresupuestados)
+            .ThenByDescending(r => r.EgresosPresupuestados > 0 ? r.EgresosReales / r.EgresosPresupuestados : 0)
+            .ThenByDescending(r => r.EgresosPresupuestados)
+            .ToList();
+
+        ultimos = gastos
+            .OrderByDescending(g => g.FechaCarga)
+            .ThenByDescending(g => g.Id)
+            .Take(MaxMovimientos)
+            .ToList();
+    }
+
+    // Mismo criterio que BarraUso: ámbar desde el 90 %, rojo al pasarse.
+    private static string ClaseUso(decimal porcentaje) =>
+        porcentaje > 100 ? "excedido" : porcentaje >= 90 ? "alerta" : "";
+
+    private static string Ancho(decimal porcentaje) =>
+        Math.Clamp(porcentaje, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private static string Detalle(Gasto g)
+    {
+        var quien = g.UsuarioNombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return string.IsNullOrEmpty(quien) ? Formato.DiaCorto(g.Fecha) : $"{Formato.DiaCorto(g.Fecha)}, {quien}";
     }
 }

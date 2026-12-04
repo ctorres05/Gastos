@@ -50,7 +50,7 @@
 }
 
 .res-flujo-barra .ing { background: var(--ui-ingreso); }
-.res-flujo-barra .egr { background: var(--ui-acento); }
+.res-flujo-barra .egr { background: var(--ui-barra); }
 .res-flujo-barra .egr.excedido { background: var(--ui-peligro); }
 
 .res-flujo-monto {

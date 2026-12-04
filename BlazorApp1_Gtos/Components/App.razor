@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-bs-theme="@Tema">
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
     <base href="/" />
     <ResourcePreloader />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
@@ -21,8 +22,22 @@
 <body>
     <Routes />
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="js/ui.js"></script>
     <script src="js/charts.js"></script>
     <script src="_framework/blazor.web.js"></script>
+    <script>
+        // Al navegar entre pantallas, Blazor actualiza la página sin recargarla: se cierra el menú del celular.
+        Blazor.addEventListener('enhancedload', () => sagfUi.menu(false));
+    </script>
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    // El tema elegido se guarda en una cookie (la escribe js/ui.js) para que el servidor ya mande
+    // la página con el tema correcto y no haya un parpadeo al cargar. Por defecto, oscuro.
+    private string Tema => HttpContext?.Request.Cookies["sagf-tema"] == "light" ? "light" : "dark";
+}

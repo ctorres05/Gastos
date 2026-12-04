@@ -1,126 +1,112 @@
-// Estilo común de todos los gráficos: misma tipografía y colores neutros que la app.
+// Gráficos de la app (Chart.js). Los colores no están fijos: se leen de las variables --ui-* del tema
+// (app.css) en el momento de dibujar. Al cambiar de tema, sagfUi llama a sagfCharts.redibujar().
 // Los lienzos viven en contenedores con alto fijo (.ui-grafico), por eso no se mantiene la proporción.
-if (window.Chart) {
-    Chart.defaults.font.family = "'Public Sans', system-ui, sans-serif";
-    Chart.defaults.color = '#64748b';
-    Chart.defaults.borderColor = '#e2e8f0';
-    Chart.defaults.maintainAspectRatio = false;
-    Chart.defaults.plugins.legend.labels.boxWidth = 12;
-    Chart.defaults.plugins.legend.labels.boxHeight = 12;
-    Chart.defaults.plugins.tooltip.backgroundColor = '#1e293b';
-    Chart.defaults.plugins.tooltip.padding = 10;
-    Chart.defaults.plugins.tooltip.cornerRadius = 6;
-    Chart.defaults.elements.bar.borderRadius = 4;
+
+// Valor actual de una variable CSS del tema, por ejemplo tema('--ui-ingreso').
+function tema(variable) {
+    return getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+}
+
+// Un color puede llegar como variable ('--ui-serie-1') o como color común.
+function resolverColor(c) {
+    return typeof c === 'string' && c.startsWith('--') ? tema(c) : c;
+}
+
+const pesos = v => '$ ' + Number(v).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+
+// Estilo común: misma letra que la app, ejes y grilla discretos, tooltip con los colores del tema.
+function aplicarEstiloComun() {
+    if (!window.Chart) return;
+    const d = Chart.defaults;
+    d.font.family = "'Hanken Grotesk', system-ui, sans-serif";
+    d.color = tema('--ui-suave');
+    d.borderColor = tema('--ui-linea');
+    d.maintainAspectRatio = false;
+    d.plugins.legend.labels.boxWidth = 12;
+    d.plugins.legend.labels.boxHeight = 12;
+    d.plugins.legend.labels.color = tema('--ui-tinta');
+    d.plugins.tooltip.backgroundColor = tema('--ui-hundido');
+    d.plugins.tooltip.titleColor = tema('--ui-tinta');
+    d.plugins.tooltip.bodyColor = tema('--ui-tinta');
+    d.plugins.tooltip.borderColor = tema('--ui-linea-fuerte');
+    d.plugins.tooltip.borderWidth = 1;
+    d.plugins.tooltip.padding = 10;
+    d.plugins.tooltip.cornerRadius = 6;
+    d.elements.bar.borderRadius = 4;
+}
+
+// Eje Y en pesos, sin borde, con grilla tenue.
+function ejeYPesos() {
+    return {
+        beginAtZero: true,
+        border: { display: false },
+        grid: { color: tema('--ui-linea') },
+        ticks: { callback: v => pesos(v) }
+    };
 }
 
 window.sagfCharts = {
     instancias: {},
+    // Última llamada de cada gráfico, para volver a dibujarlo con los colores nuevos al cambiar de tema.
+    recetas: {},
 
     crearGraficoUsuarios: function (canvasId, labels, ingresosData, egresosData) {
-        if (this.instancias[canvasId]) {
-            this.instancias[canvasId].destroy();
-        }
-
-        const ctx = document.getElementById(canvasId);
-        if (!ctx) return;
-
-        this.instancias[canvasId] = new Chart(ctx, {
+        return this._dibujar(canvasId, 'crearGraficoUsuarios', arguments, ctx => new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: labels,
                 datasets: [
-                    {
-                        label: 'Ingresos',
-                        data: ingresosData,
-                        backgroundColor: '#15803d',
-                        borderColor: '#15803d',
-                        borderWidth: 1
-                    },
-                    {
-                        label: 'Egresos',
-                        data: egresosData,
-                        backgroundColor: '#1e40af',
-                        borderColor: '#1e40af',
-                        borderWidth: 1
-                    }
+                    { label: 'Ingresos', data: ingresosData, backgroundColor: tema('--ui-ingreso'), maxBarThickness: 48 },
+                    { label: 'Egresos', data: egresosData, backgroundColor: tema('--ui-barra'), maxBarThickness: 48 }
                 ]
             },
             options: {
                 responsive: true,
                 plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: function (context) {
-                                return context.dataset.label + ': $' +
-                                    context.parsed.y.toLocaleString('es-AR', { minimumFractionDigits: 2 });
-                            }
-                        }
-                    }
+                    legend: { position: 'top', align: 'start' },
+                    tooltip: { callbacks: { label: c => c.dataset.label + ': ' + pesos(c.parsed.y) } }
                 },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function (value) {
-                                return '$' + value.toLocaleString('es-AR');
-                            }
-                        }
-                    }
-                }
+                scales: { x: { grid: { display: false } }, y: ejeYPesos() }
             }
-        });
+        }));
     },
 
+    // colors: un color o variable por porción (por ejemplo '--ui-serie-1').
     crearDona: function (canvasId, labels, data, colors) {
-        if (this.instancias[canvasId]) {
-            this.instancias[canvasId].destroy();
-        }
-
-        const ctx = document.getElementById(canvasId);
-        if (!ctx) return;
-
-        this.instancias[canvasId] = new Chart(ctx, {
+        return this._dibujar(canvasId, 'crearDona', arguments, ctx => new Chart(ctx, {
             type: 'doughnut',
             data: {
                 labels: labels,
                 datasets: [{
                     data: data,
-                    backgroundColor: colors,
-                    borderColor: '#fff',
+                    backgroundColor: colors.map(resolverColor),
+                    // Separación de 2 px del color del panel entre porciones
+                    borderColor: tema('--ui-superficie'),
                     borderWidth: 2
                 }]
             },
             options: {
                 responsive: true,
-                cutout: '60%',
+                cutout: '62%',
                 plugins: {
                     legend: { position: 'right' },
                     tooltip: {
                         callbacks: {
-                            label: function (context) {
-                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                                const pct = total > 0 ? ((context.parsed / total) * 100).toFixed(1) : 0;
-                                return context.label + ': $' +
-                                    context.parsed.toLocaleString('es-AR', { minimumFractionDigits: 2 }) +
-                                    ' (' + pct + '%)';
+                            label: function (c) {
+                                const total = c.dataset.data.reduce((a, b) => a + b, 0);
+                                const pct = total > 0 ? Math.round(c.parsed / total * 100) : 0;
+                                return c.label + ': ' + pesos(c.parsed) + ' (' + pct + ' %)';
                             }
                         }
                     }
                 }
             }
-        });
+        }));
     },
 
+    // Mi presupuesto personal: objetivo (línea punteada de referencia) contra lo acumulado.
     crearEvolucion: function (canvasId, labels, objetivoData, actualData) {
-        if (this.instancias[canvasId]) {
-            this.instancias[canvasId].destroy();
-        }
-
-        const ctx = document.getElementById(canvasId);
-        if (!ctx) return;
-
-        this.instancias[canvasId] = new Chart(ctx, {
+        return this._dibujar(canvasId, 'crearEvolucion', arguments, ctx => new Chart(ctx, {
             type: 'line',
             data: {
                 labels: labels,
@@ -128,22 +114,23 @@ window.sagfCharts = {
                     {
                         label: 'Objetivo',
                         data: objetivoData,
-                        borderColor: '#1e40af',
-                        backgroundColor: 'rgba(30, 64, 175, 0.08)',
+                        borderColor: tema('--ui-suave'),
                         borderWidth: 2,
-                        pointRadius: 4,
-                        pointBackgroundColor: '#1e40af',
-                        tension: 0.3,
-                        fill: false
+                        borderDash: [6, 4],
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        tension: 0.3
                     },
                     {
-                        label: 'Actual',
+                        label: 'Acumulado',
                         data: actualData,
-                        borderColor: '#15803d',
-                        backgroundColor: 'rgba(21, 128, 61, 0.08)',
+                        borderColor: tema('--ui-acento'),
+                        backgroundColor: tema('--ui-acento-suave'),
                         borderWidth: 2,
                         pointRadius: 4,
-                        pointBackgroundColor: '#15803d',
+                        pointBackgroundColor: tema('--ui-acento'),
+                        pointBorderColor: tema('--ui-superficie'),
+                        pointBorderWidth: 2,
                         tension: 0.3,
                         fill: true
                     }
@@ -151,109 +138,51 @@ window.sagfCharts = {
             },
             options: {
                 responsive: true,
+                interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: function (context) {
-                                return context.dataset.label + ': $' +
-                                    context.parsed.y.toLocaleString('es-AR', { minimumFractionDigits: 2 });
-                            }
-                        }
-                    }
+                    legend: { position: 'top', align: 'start' },
+                    tooltip: { callbacks: { label: c => c.dataset.label + ': ' + pesos(c.parsed.y) } }
                 },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function (value) {
-                                return '$' + value.toLocaleString('es-AR');
-                            }
-                        }
-                    }
-                }
+                scales: { x: { grid: { display: false } }, y: ejeYPesos() }
             }
-        });
+        }));
     },
 
     crearIngresosVsPagado: function (canvasId, labels, pagadoData, ingresosData) {
-        if (this.instancias[canvasId]) {
-            this.instancias[canvasId].destroy();
-        }
-
-        const ctx = document.getElementById(canvasId);
-        if (!ctx) return;
-
-        this.instancias[canvasId] = new Chart(ctx, {
+        return this._dibujar(canvasId, 'crearIngresosVsPagado', arguments, ctx => new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: labels,
                 datasets: [
-                    {
-                        label: 'Pagado',
-                        data: pagadoData,
-                        backgroundColor: '#1e40af',
-                        borderColor: '#1e40af',
-                        borderWidth: 1
-                    },
-                    {
-                        label: 'Ingresos',
-                        data: ingresosData,
-                        backgroundColor: '#15803d',
-                        borderColor: '#15803d',
-                        borderWidth: 1
-                    }
+                    { label: 'Pagado', data: pagadoData, backgroundColor: tema('--ui-barra'), maxBarThickness: 40 },
+                    { label: 'Ingresos', data: ingresosData, backgroundColor: tema('--ui-ingreso'), maxBarThickness: 40 }
                 ]
             },
             options: {
                 responsive: true,
                 plugins: {
-                    legend: { position: 'top' },
-                    tooltip: {
-                        callbacks: {
-                            label: function (context) {
-                                return context.dataset.label + ': $' +
-                                    context.parsed.y.toLocaleString('es-AR', { minimumFractionDigits: 2 });
-                            }
-                        }
-                    }
+                    legend: { position: 'top', align: 'start' },
+                    tooltip: { callbacks: { label: c => c.dataset.label + ': ' + pesos(c.parsed.y) } }
                 },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            callback: function (value) {
-                                return '$' + value.toLocaleString('es-AR');
-                            }
-                        }
-                    }
-                }
+                scales: { x: { grid: { display: false } }, y: ejeYPesos() }
             }
-        });
+        }));
     },
 
-    // Seguimiento: barras = gastado (rojas si superan el presupuesto), línea escalonada = presupuestado.
+    // Seguimiento: barras = gastado (rojas si superan lo previsto), línea escalonada punteada = previsto.
     crearSeguimiento: function (canvasId, labels, presupuestadoData, gastadoData) {
-        if (this.instancias[canvasId]) {
-            this.instancias[canvasId].destroy();
-        }
+        const normal = tema('--ui-barra'), excedido = tema('--ui-peligro');
+        const colores = gastadoData.map((g, i) => g > presupuestadoData[i] && presupuestadoData[i] > 0 ? excedido : normal);
 
-        const ctx = document.getElementById(canvasId);
-        if (!ctx) return;
-
-        const azul = '#1e40af', rojo = '#be123c', gris = '#94a3b8';
-        const colores = gastadoData.map((g, i) => g > presupuestadoData[i] && presupuestadoData[i] > 0 ? rojo : azul);
-        const pesos = v => '$ ' + v.toLocaleString('es-AR', { maximumFractionDigits: 0 });
-
-        this.instancias[canvasId] = new Chart(ctx, {
+        return this._dibujar(canvasId, 'crearSeguimiento', arguments, ctx => new Chart(ctx, {
             data: {
                 labels: labels,
                 datasets: [
                     {
                         type: 'line',
-                        label: 'Presupuestado',
+                        label: 'Previsto',
                         data: presupuestadoData,
-                        borderColor: gris,
+                        borderColor: tema('--ui-acento'),
                         borderWidth: 2,
                         borderDash: [6, 4],
                         pointRadius: 0,
@@ -267,7 +196,6 @@ window.sagfCharts = {
                         label: 'Gastado',
                         data: gastadoData,
                         backgroundColor: colores,
-                        borderRadius: 4,
                         maxBarThickness: 48,
                         order: 1
                     }
@@ -275,31 +203,14 @@ window.sagfCharts = {
             },
             options: {
                 responsive: true,
-                maintainAspectRatio: false,
                 interaction: { mode: 'index', intersect: false },
                 plugins: {
-                    legend: {
-                        position: 'bottom',
-                        align: 'start',
-                        labels: { boxWidth: 12, boxHeight: 12, color: '#475569' }
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: c => c.dataset.label + ': ' + pesos(c.parsed.y)
-                        }
-                    }
+                    legend: { position: 'bottom', align: 'start' },
+                    tooltip: { callbacks: { label: c => c.dataset.label + ': ' + pesos(c.parsed.y) } }
                 },
-                scales: {
-                    x: { grid: { display: false }, ticks: { color: '#475569' } },
-                    y: {
-                        beginAtZero: true,
-                        border: { display: false },
-                        grid: { color: '#e2e8f0' },
-                        ticks: { color: '#64748b', callback: v => pesos(v) }
-                    }
-                }
+                scales: { x: { grid: { display: false } }, y: ejeYPesos() }
             }
-        });
+        }));
     },
 
     destruir: function (canvasId) {
@@ -307,5 +218,31 @@ window.sagfCharts = {
             this.instancias[canvasId].destroy();
             delete this.instancias[canvasId];
         }
+        delete this.recetas[canvasId];
+    },
+
+    // Vuelve a dibujar los gráficos que están en pantalla (se usa al cambiar de tema).
+    redibujar: function () {
+        for (const canvasId of Object.keys(this.recetas)) {
+            const receta = this.recetas[canvasId];
+            if (document.getElementById(canvasId)) {
+                this[receta.funcion].apply(this, receta.args);
+            } else {
+                this.destruir(canvasId);
+            }
+        }
+    },
+
+    // Común a todos: reemplaza el gráfico anterior del lienzo y guarda la receta.
+    _dibujar: function (canvasId, funcion, args, crear) {
+        if (this.instancias[canvasId]) {
+            this.instancias[canvasId].destroy();
+        }
+        const ctx = document.getElementById(canvasId);
+        if (!ctx || !window.Chart) return;
+
+        aplicarEstiloComun();
+        this.recetas[canvasId] = { funcion: funcion, args: Array.from(args) };
+        this.instancias[canvasId] = crear(ctx);
     }
 };

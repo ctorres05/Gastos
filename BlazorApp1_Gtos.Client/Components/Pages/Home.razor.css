@@ -1,111 +1,235 @@
-/* Solo lo propio del inicio; lo común está en wwwroot/app.css (ui-*). */
-
-.ini-mes {
-    padding: 1.5rem;
+/* ── Tarjeta del saldo ("billete") ─────────
+   Es el elemento distintivo de la app: cifra grande y un tramado de líneas finas como el de los
+   billetes. El resto de la pantalla queda sobrio. */
+.ini-billete {
+    position: relative;
+    overflow: hidden;
     margin-bottom: 1.5rem;
+    padding: 1.75rem 1.75rem 1.5rem;
+    border: 1px solid var(--ui-linea);
+    border-radius: 1.125rem;
+    background:
+        repeating-radial-gradient(ellipse at 0% 125%, var(--ui-tramado) 0 1px, transparent 1px 9px),
+        repeating-radial-gradient(ellipse at 108% -25%, var(--ui-tramado) 0 1px, transparent 1px 11px),
+        var(--ui-superficie);
 }
 
-.ini-mes-cuerpo {
-    display: grid;
-    grid-template-columns: 1fr minmax(240px, 320px);
-    gap: 1.5rem 2.5rem;
-    align-items: end;
+.ini-eti {
+    margin: 0;
+    color: var(--ui-suave);
+    font-weight: 600;
 }
 
-.ini-frase {
-    font-size: 1.35rem;
-    line-height: 1.35;
-    margin: 0 0 1.25rem;
-    max-width: 38ch;
+.ini-monto {
+    margin: .35rem 0 1.25rem;
+    font-size: clamp(2.5rem, 8vw, 4rem);
+    font-weight: 800;
+    letter-spacing: -.035em;
+    line-height: 1;
 }
 
+.ini-monto.neg {
+    color: var(--ui-peligro);
+}
+
+.ini-cifras {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 2.5rem;
+    margin: 0;
+}
+
+.ini-cifras dt {
+    font-size: .85rem;
+    font-weight: 500;
+    color: var(--ui-suave);
+}
+
+.ini-cifras dd {
+    margin: .1rem 0 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+
+/* Barra de uso del previsto, con la marca del día del mes */
 .ini-uso {
-    display: grid;
-    gap: .5rem;
+    margin-top: 1.5rem;
 }
 
-.ini-link {
-    justify-self: start;
+.ini-pista {
+    position: relative;
+    height: .625rem;
+    border-radius: 999px;
+    background: var(--ui-hundido);
+}
+
+.ini-relleno {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ui-barra);
+}
+
+.ini-relleno.alerta { background: var(--ui-alerta); }
+.ini-relleno.excedido { background: var(--ui-peligro); }
+
+.ini-hoy {
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    width: 2px;
+    margin-left: -1px;
+    border-radius: 1px;
+    background: var(--ui-acento);
+}
+
+.ini-uso-texto {
+    margin: .7rem 0 0;
+    font-size: .9rem;
+    color: var(--ui-suave);
+}
+
+.ini-uso-texto strong {
+    color: var(--ui-tinta);
+}
+
+strong.alerta { color: var(--ui-alerta); }
+strong.excedido { color: var(--ui-peligro); }
+
+/* ── Rubros y movimientos ──────────────── */
+.ini-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.ini-ver {
     font-size: .875rem;
     font-weight: 600;
     color: var(--ui-acento);
     text-decoration: none;
 }
 
-.ini-link:hover {
+.ini-ver:hover {
     text-decoration: underline;
 }
 
-.tenue {
+.ini-rubros,
+.ini-movs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ini-rubro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .35rem 1rem;
+    padding: .8rem 0;
+    border-top: 1px solid var(--ui-linea);
+    font-size: .92rem;
+}
+
+.ini-rubro:first-child {
+    border-top: 0;
+    padding-top: .25rem;
+}
+
+.ini-rubro-nombre {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ini-rubro-montos {
+    white-space: nowrap;
+}
+
+.ini-rubro-pista {
+    grid-column: 1 / -1;
+    height: .375rem;
+    border-radius: 999px;
+    background: var(--ui-hundido);
+}
+
+.ini-rubro-estado {
+    grid-column: 1 / -1;
+    font-size: .8rem;
     color: var(--ui-suave);
 }
 
-/* ── Accesos ────────────────────────────── */
-.ini-accesos {
+.ini-rubro-estado.alerta { color: var(--ui-alerta); font-weight: 600; }
+.ini-rubro-estado.excedido { color: var(--ui-peligro); font-weight: 600; }
+
+.ini-mov {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 1.25rem;
-    align-items: start;
-}
-
-.ini-lista {
-    list-style: none;
-    margin: 0;
-    padding: 0 .5rem .5rem;
-}
-
-.ini-acceso {
-    display: flex;
-    align-items: flex-start;
-    gap: .875rem;
-    padding: .65rem .75rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .1rem 1rem;
+    padding: .7rem .5rem;
+    margin: 0 -.5rem;
     border-radius: var(--ui-radio-control);
     color: var(--ui-tinta);
     text-decoration: none;
 }
 
-.ini-acceso:hover {
+.ini-movs li + li .ini-mov {
+    border-top: 1px solid var(--ui-linea);
+    border-radius: 0;
+}
+
+.ini-mov:hover {
     background: var(--ui-hundido);
 }
 
-.ini-acceso:hover .ini-acceso-titulo {
-    color: var(--ui-acento);
-}
-
-.ini-acceso:focus-visible {
+.ini-mov:focus-visible {
     outline: 2px solid var(--ui-acento);
     outline-offset: -2px;
 }
 
-.ini-icono {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: var(--ui-radio-control);
-    background: var(--ui-acento-suave);
-    color: var(--ui-acento);
-    font-size: 1.05rem;
-}
-
-.ini-acceso-titulo {
-    display: block;
+.ini-mov-concepto {
     font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.ini-acceso-desc {
-    display: block;
-    font-size: .825rem;
+.ini-mov-importe {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ini-mov-detalle {
+    grid-column: 1;
+    font-size: .8rem;
     color: var(--ui-suave);
 }
 
-@media (max-width: 768px) {
-    .ini-mes-cuerpo {
-        grid-template-columns: 1fr;
+@media (max-width: 900px) {
+    .ini-cols {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 640.98px) {
+    .ini-billete {
+        padding: 1.25rem 1.25rem 1.125rem;
     }
 
-    .ini-frase {
-        font-size: 1.15rem;
+    .ini-cifras {
+        gap: .75rem 1.5rem;
+    }
+
+    .ini-cifras dd {
+        font-size: 1.1rem;
+    }
+}
+
+/* En el celular, cargar un gasto está en la barra inferior */
+@media (max-width: 640.98px) {
+    .ini-cargar {
+        display: none;
     }
 }
