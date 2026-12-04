@@ -74,8 +74,12 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 // JSON de la API: las entidades tienen referencias circulares (Concepto ↔ ConceptoRubro ↔ Rubro).
+// Las fechas viajan en UTC y el navegador no las pasa a su hora local (ver FechaUtcJsonConverter).
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles);
+{
+    options.SerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+    options.SerializerOptions.Converters.Add(new BlazorApp1_Gtos.Components.Shared.FechaUtcJsonConverter());
+});
 
 builder.Services.AddDataProtection()
     .SetApplicationName("SAGF")
