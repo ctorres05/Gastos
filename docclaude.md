@@ -55,7 +55,7 @@ BlazorApp1_Gtos/                    ← raíz del repo de la app (este archivo)
 └── BlazorApp1_Gtos/                ← proyecto .NET
     ├── Program.cs                  ← configuración, DI, auth, creación de BD
     ├── appsettings.json            ← config (credenciales vacías; se inyectan por env vars)
-    ├── appsettings.Development.json← connection string local o de Neon (ignorado por git)
+    ├── appsettings.Development.json← connection string de la base local (ignorado por git)
     ├── Api/ApiEndpoints.cs         ← API /api/* que usa la interfaz (ver sección 5.1)
     ├── Controllers/AuthController.cs  ← login/logout/registro/Google (MVC, fuera de Blazor)
     ├── Data/ApplicationDbContext.cs   ← DbContext + configuración del modelo
@@ -334,7 +334,7 @@ Español rioplatense con voseo ("Cargá", "Elegí"), oraciones con mayúscula so
 ```
 Host=localhost;Database=sagf;Username=postgres;Password=postgres;SSL Mode=Disable;
 ```
-- En desarrollo va en `appsettings.Development.json` (ignorado por git). Para usar Neon, el formato debe ser **clave=valor**, no URI: `Host=ep-xxx-pooler....neon.tech;Port=5432;Database=neondb;Username=neondb_owner;Password=...;SSL Mode=Require;Channel Binding=Require;`. La cadena `postgresql://...` que copia la consola de Neon **no** la acepta Npgsql y hay que convertirla.
+- En desarrollo va en `appsettings.Development.json` (ignorado por git) y apunta a la base local `sagf` del contenedor Docker `sagf-postgres` (puerto 5432, usuario y clave `postgres`). Esa base es una copia de Neon que se actualiza con `scripts/actualizar-base-local.ps1`: el script lee Neon (dirección `postgresql://...` en la variable de usuario `SAGF_NEON_URL`) y reemplaza la base local completa. Para conectar la app a Neon, el formato debe ser **clave=valor**, no URI: `Host=ep-xxx-pooler....neon.tech;Port=5432;Database=neondb;Username=neondb_owner;Password=...;SSL Mode=Require;Channel Binding=Require;`. La cadena `postgresql://...` que copia la consola de Neon **no** la acepta Npgsql y hay que convertirla.
 - En producción llega por variable de entorno `ConnectionStrings__DefaultConnection` (y `Authentication__Google__ClientId` / `__ClientSecret`). Los secretos **no** van en `appsettings.json`.
 - Si apuntás a Neon desde tu máquina, estás trabajando sobre **datos reales de producción**.
 
