@@ -18,8 +18,9 @@ docker build -t sagf .          # desde la raíz del repo (Dockerfile expone 808
 
 - No hay proyecto de tests ni linter configurado.
 - No hay migraciones de EF (ver "Base de datos"); `dotnet ef database update` del README no aplica.
-- Deploy a Google Cloud Run + Neon: seguir `docs/DEPLOY_Gastos_Cloud.md` (`fly.toml` es un resto de un deploy anterior a Fly.io).
-- `wwwroot/lib/` (Bootstrap) está en `.gitignore` pero la app lo necesita; no excluirlo del deploy (`.gcloudignore` lo deja a propósito).
+- Deploy en Render (plan gratuito, Docker, deploy automático al subir a `main`) + Neon: seguir `docs/DEPLOY_Render.md`. `docs/DEPLOY_Gastos_Cloud.md` (Cloud Run) y `fly.toml` (Fly.io) son de deploys anteriores. La app escucha en la variable `PORT` si existe.
+- `wwwroot/lib/` está en `.gitignore`, pero `lib/bootstrap/dist/css/bootstrap.min.css` (lo único que usa la app) está versionado con `git add -f` para que Render lo tenga.
+- Las claves de Data Protection (cifran la cookie de sesión) se guardan en la tabla `DataProtectionKeys`, así las sesiones sobreviven a los reinicios del contenedor.
 
 ## Arquitectura
 

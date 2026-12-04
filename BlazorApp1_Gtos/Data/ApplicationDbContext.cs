@@ -1,15 +1,20 @@
 using BlazorApp1_Gtos.Models;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace BlazorApp1_Gtos.Data;
 
-public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
+public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IDataProtectionKeyContext
 {
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
         : base(options)
     {
     }
+
+    // Claves de Data Protection (cifran la cookie de sesión). Se guardan en la base para que
+    // sobrevivan a los reinicios del contenedor: si no, cada reinicio cierra todas las sesiones.
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     public DbSet<Concepto> Conceptos => Set<Concepto>();
     public DbSet<Rubro> Rubros => Set<Rubro>();

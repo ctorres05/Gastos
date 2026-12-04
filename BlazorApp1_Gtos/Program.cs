@@ -15,6 +15,13 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Hostings como Render y Cloud Run indican el puerto a escuchar en la variable PORT.
+var puerto = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(puerto))
+{
+    builder.WebHost.UseUrls($"http://+:{puerto}");
+}
+
 // El proxy del hosting termina HTTPS: tomar esquema e IP originales de los encabezados X-Forwarded-*
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -72,7 +79,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddDataProtection()
     .SetApplicationName("SAGF")
-    .PersistKeysToFileSystem(new DirectoryInfo("/tmp/DataProtectionKeys"));
+    .PersistKeysToDbContext<ApplicationDbContext>();
 
 // Google OAuth — solo se registra si las credenciales estan configuradas
 var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
@@ -134,6 +141,13 @@ using (var scope = app.Services.CreateScope())
             );
             CREATE UNIQUE INDEX IF NOT EXISTS IX_SeguimientosGastos_UsuarioId
                 ON "SeguimientosGastos" ("UsuarioId");
+
+            -- Claves de Data Protection (ver ApplicationDbContext.DataProtectionKeys)
+            CREATE TABLE IF NOT EXISTS "DataProtectionKeys" (
+                "Id" SERIAL PRIMARY KEY,
+                "FriendlyName" TEXT NULL,
+                "Xml" TEXT NULL
+            );
             """);
 
         try
