@@ -55,6 +55,7 @@ docker build -t sagf .          # desde la raíz del repo (Dockerfile expone 808
 - **El esquema se crea con `EnsureCreated()`, sin migraciones.** Si cambiás el modelo (`BlazorApp1_Gtos.Shared/Models/` o `ApplicationDbContext.OnModelCreating`), una base existente **no se actualiza**: hay que aplicar el `ALTER TABLE`/`CREATE TABLE` a mano en Neon (y en la base local) o proponer al usuario adoptar migraciones de EF.
 - En cada arranque, `Program.cs` realinea las secuencias de identidad de Postgres (necesario porque los datos vinieron de SQLite con IDs explícitos, vía `migrar_a_neon.py`).
 - `Npgsql.EnableLegacyTimestampBehavior` está activado. Al guardar fechas de inputs, el código usa `DateTime.SpecifyKind(fecha, DateTimeKind.Utc)`; mantener ese patrón para evitar `DbUpdateException`.
+- Las fechas viajan por la API siempre en UTC (`FechaUtcJsonConverter` en Shared, registrado en `Program.cs` y en `ApiBase.Json`) y el navegador **no** las pasa a su hora local: un gasto del 4/12 se guarda como 4/12 00:00 UTC y se muestra como 4/12. Para mostrar un instante (alta, creación) en hora local usar `.ToLocalTime()`. No crear `JsonSerializerOptions` nuevas sin ese conversor.
 - Al arrancar, `Program.cs` también crea la tabla `SeguimientosGastos` si falta (`CREATE TABLE IF NOT EXISTS`), porque se agregó al modelo después de crear la base de Neon. Es el patrón a seguir si se agrega otra tabla sin adoptar migraciones.
 - Para formatear meses y montos se usa la cultura `es-AR`.
 

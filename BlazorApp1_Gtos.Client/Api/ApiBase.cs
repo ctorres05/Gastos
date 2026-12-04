@@ -15,10 +15,12 @@ namespace BlazorApp1_Gtos.Client.Api;
 /// </summary>
 public abstract class ApiBase(HttpClient http, NavigationManager nav)
 {
-    // Igual que en el servidor (Program.cs): las entidades tienen referencias circulares.
+    // Igual que en el servidor (Program.cs): las entidades tienen referencias circulares,
+    // y las fechas viajan en UTC sin pasarse a la hora local (ver FechaUtcJsonConverter).
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
-        ReferenceHandler = ReferenceHandler.IgnoreCycles
+        ReferenceHandler = ReferenceHandler.IgnoreCycles,
+        Converters = { new BlazorApp1_Gtos.Components.Shared.FechaUtcJsonConverter() }
     };
 
     protected async Task<T> GetAsync<T>(string url) =>
