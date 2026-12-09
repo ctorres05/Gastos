@@ -132,9 +132,9 @@ using (var scope = app.Services.CreateScope())
     // "duplicate key". Reparar secuencias en cada arranque (operacion idempotente).
     if (db.Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
     {
-        // EnsureCreated() no agrega tablas a una base que ya existe. SeguimientosGastos
-        // se sumó al modelo después de crear la base de Neon, por eso se crea aquí si falta
-        // (operación idempotente).
+        // EnsureCreated() no agrega tablas ni columnas a una base que ya existe. SeguimientosGastos
+        // y las columnas de deuda de Conceptos se sumaron al modelo después de crear la base de
+        // Neon, por eso se crean aquí si faltan (operación idempotente).
         await db.Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS "SeguimientosGastos" (
                 "Id" SERIAL PRIMARY KEY,
@@ -145,6 +145,10 @@ using (var scope = app.Services.CreateScope())
             );
             CREATE UNIQUE INDEX IF NOT EXISTS IX_SeguimientosGastos_UsuarioId
                 ON "SeguimientosGastos" ("UsuarioId");
+
+            -- Deudas: columnas que se sumaron a Conceptos después de crear la base.
+            ALTER TABLE "Conceptos" ADD COLUMN IF NOT EXISTS "EsDeuda" BOOLEAN NOT NULL DEFAULT FALSE;
+            ALTER TABLE "Conceptos" ADD COLUMN IF NOT EXISTS "DiaVencimiento" INTEGER NULL;
 
             -- Claves de Data Protection (ver ApplicationDbContext.DataProtectionKeys)
             CREATE TABLE IF NOT EXISTS "DataProtectionKeys" (

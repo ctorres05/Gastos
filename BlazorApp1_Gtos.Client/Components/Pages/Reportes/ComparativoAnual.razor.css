@@ -1,0 +1,234 @@
+/* ── Deudas del año ─────────────────────── */
+.cmp-deudas {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.cmp-deudas > .ui-panel-head {
+    margin-bottom: 0;
+}
+
+.cmp-cifras {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+
+.cmp-cifras > div {
+    padding: .875rem 1rem;
+    border-radius: var(--ui-radio-control);
+    background: var(--ui-hundido);
+}
+
+.cmp-cifras dt { font-size: .8rem; font-weight: 500; color: var(--ui-suave); }
+.cmp-cifras dd { margin: .2rem 0 0; font-size: 1.375rem; font-weight: 700; }
+.cmp-cifras dd.sub { margin: 0; font-size: .75rem; font-weight: 500; color: var(--ui-suave); }
+.cmp-cifras > div.pos { background: var(--ui-ingreso-suave); }
+.cmp-cifras > div.pos dt, .cmp-cifras > div.pos dd { color: var(--ui-ingreso); }
+.cmp-cifras > div.neg { background: var(--ui-peligro-suave); }
+.cmp-cifras > div.neg dt, .cmp-cifras > div.neg dd { color: var(--ui-peligro-fuerte); }
+
+.cmp-bloque { display: grid; gap: .75rem; }
+
+.cmp-bloque-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.cmp-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    font-size: .75rem;
+    color: var(--ui-suave);
+}
+
+.cmp-leyenda span { display: inline-flex; align-items: center; gap: .375rem; }
+.cmp-leyenda i { width: .75rem; height: .75rem; border-radius: 3px; }
+.cmp-leyenda .cmp-c { width: 1.375rem; height: 1.25rem; font-size: .7rem; }
+
+/* Lo impago va rayado: el rojo y el verde se confunden con algunos tipos de daltonismo. */
+.pag { background: var(--ui-ingreso); }
+.imp { background: repeating-linear-gradient(135deg, var(--ui-peligro) 0 4px, var(--ui-peligro-borde) 4px 7px); }
+.pp { border: 1.5px dashed var(--ui-linea-hover); box-sizing: border-box; }
+
+/* Gráfico de barras apiladas */
+.cmp-graf {
+    position: relative;
+    min-width: 36rem;
+    padding: .5rem 0 0 3.5rem;
+}
+
+.cmp-ejes {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(.5rem + 1.25rem + .375rem);
+    height: 10.5rem;
+    pointer-events: none;
+}
+
+.cmp-ejes span {
+    position: absolute;
+    left: 3.5rem;
+    right: 0;
+    border-top: 1px dashed var(--ui-linea);
+}
+
+.cmp-ejes span.base { top: 100%; border-top: 0; }
+
+.cmp-ejes i {
+    position: absolute;
+    right: calc(100% + .5rem);
+    top: -.55rem;
+    font-style: normal;
+    font-size: .7rem;
+    color: var(--ui-suave);
+    white-space: nowrap;
+}
+
+.cmp-barras {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: .625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cmp-barras li {
+    position: relative;
+    display: grid;
+    grid-template-rows: 1.25rem 10.5rem auto;
+    justify-items: center;
+    gap: .375rem;
+    border-radius: 6px;
+    outline-offset: 2px;
+}
+
+.cmp-barras li:focus-visible { outline: 2px solid var(--ui-acento); }
+
+.cmp-pct {
+    align-self: end;
+    font-size: .75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cmp-barras li.mal .cmp-pct { color: var(--ui-peligro-fuerte); }
+.cmp-barras li.curso .cmp-pct,
+.cmp-barras li.vacio .cmp-pct { color: var(--ui-suave); font-weight: 500; }
+
+.cmp-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 2px;
+    width: 100%;
+    max-width: 2.875rem;
+    height: 100%;
+}
+
+.cmp-col > span { display: block; width: 100%; flex-shrink: 0; }
+.cmp-col > span:first-child { border-radius: 4px 4px 0 0; }
+
+.cmp-mes {
+    width: 100%;
+    padding-top: .375rem;
+    border-top: 1px solid var(--ui-linea-fuerte);
+    text-align: center;
+    font-size: .75rem;
+    color: var(--ui-suave);
+}
+
+.cmp-tip {
+    position: absolute;
+    bottom: calc(100% - 1rem);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    display: none;
+    flex-direction: column;
+    gap: .2rem;
+    width: max-content;
+    max-width: 16rem;
+    padding: .625rem .75rem;
+    border-radius: var(--ui-radio-control);
+    background: var(--ui-superficie);
+    border: 1px solid var(--ui-linea-fuerte);
+    box-shadow: 0 6px 16px var(--ui-sombra);
+    font-size: .75rem;
+    color: var(--ui-tinta);
+}
+
+.cmp-tip b { font-size: .8rem; margin-bottom: .1rem; }
+.cmp-tip .pos { color: var(--ui-ingreso); }
+.cmp-tip .neg { color: var(--ui-peligro-fuerte); }
+
+.cmp-barras li:first-child .cmp-tip { left: 0; transform: none; }
+.cmp-barras li:last-child .cmp-tip { left: auto; right: 0; transform: none; }
+
+.cmp-barras li:hover .cmp-tip,
+.cmp-barras li:focus .cmp-tip { display: flex; }
+.cmp-barras li:hover .cmp-col,
+.cmp-barras li:focus .cmp-col { filter: brightness(1.12); }
+
+/* Mapa de cumplimiento por deuda */
+.cmp-mapa {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: .375rem;
+    margin: -.375rem;
+    font-size: .85rem;
+}
+
+.cmp-mapa th { text-align: left; font-weight: 600; white-space: nowrap; padding-right: .5rem; }
+.cmp-mapa thead th { font-size: .75rem; color: var(--ui-suave); text-align: center; }
+.cmp-mapa thead th:first-child { text-align: left; }
+.cmp-mapa td { padding: 0; min-width: 2.75rem; }
+.cmp-mapa .cmp-mapa-total { text-align: left; white-space: nowrap; font-weight: 600; padding-left: .5rem; }
+.cmp-mapa td.neg { color: var(--ui-peligro-fuerte); }
+
+.cmp-c {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.125rem;
+    border-radius: 6px;
+    font-weight: 800;
+    font-size: .875rem;
+    box-sizing: border-box;
+}
+
+.cmp-c.pag { background: var(--ui-ingreso-suave); color: var(--ui-ingreso); border: 1px solid var(--ui-ingreso-borde); }
+.cmp-c.imp { color: var(--ui-sobre-peligro); }
+.cmp-c.venc { background: var(--ui-peligro-suave); color: var(--ui-peligro-fuerte); border: 1.5px dashed var(--ui-peligro); }
+.cmp-c.parc { background: var(--ui-alerta-suave); color: var(--ui-alerta); border: 1.5px dashed var(--ui-alerta); }
+.cmp-c.pend { border: 1.5px dashed var(--ui-linea-hover); }
+.cmp-c.nada { background: var(--ui-hundido); }
+
+/* Columna Deudas de la tabla mes a mes */
+.cmp-col-deudas { white-space: nowrap; border-left: 1px solid var(--ui-linea); }
+
+.cmp-dd {
+    display: inline-block;
+    min-width: 2.75rem;
+    padding: .1rem .5rem;
+    border-radius: 999px;
+    text-align: center;
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.cmp-dd.ok { background: var(--ui-ingreso-suave); color: var(--ui-ingreso); }
+.cmp-dd.mal { background: var(--ui-peligro-suave); color: var(--ui-peligro-fuerte); }
+.cmp-dd.curso { background: var(--ui-hundido); color: var(--ui-suave); }
+
+@media (max-width: 900px) {
+    .cmp-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

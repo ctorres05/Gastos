@@ -67,5 +67,5 @@ docker build -t sagf .          # desde la raíz del repo (Dockerfile expone 808
 
 ## Documentación funcional
 
-Los casos de uso están en `docs/CASOS_DE_USO.md` (CU-01 a CU-25) y las mejoras pendientes en `docs/MejorasCU.md`. Las especificaciones, el modelo de datos, los casos de prueba y la planificación están en `Documentacion/01..06-*.md`.
+Los casos de uso están en `docs/CASOS_DE_USO.md` (CU-01 a CU-29, con controles por capa y hallazgos H-xx) y las mejoras pendientes en `docs/MejorasCU.md`. Las especificaciones, el modelo de datos, los casos de prueba y la planificación están en `Documentacion/01..06-*.md`.
 **Antes de leer código, consultar `docclaude.md`**: tiene el catálogo de pantallas (ruta, qué hace, qué métodos de servicio usa, parámetros de URL), los DTOs, el sistema visual (tokens, componentes compartidos con sus parámetros, clases `ui-*`, funciones de `charts.js`), plantillas de listado y formulario, reglas de negocio y deuda técnica. Al cambiar pantallas, servicios o estilos, actualizar la sección correspondiente de `docclaude.md`.

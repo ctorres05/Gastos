@@ -31,7 +31,7 @@
 
             <div>
                 <span class="form-label">Tipo<span class="ui-requerido">*</span></span>
-                <InputRadioGroup @bind-Value="modelo.Tipo">
+                <InputRadioGroup @bind-Value="modelo.Tipo" @bind-Value:after="AjustarDeuda">
                     <div class="ui-form-fila">
                         <label class="ui-opcion">
                             <InputRadio Value="TipoConcepto.Egreso" />
@@ -45,6 +45,25 @@
                 </InputRadioGroup>
             </div>
 
+            @if (modelo.Tipo == TipoConcepto.Egreso)
+            {
+                <div>
+                    <div class="form-check">
+                        <InputCheckbox id="concepto-deuda" class="form-check-input" @bind-Value="modelo.EsDeuda" @bind-Value:after="AjustarDeuda" />
+                        <label class="form-check-label" for="concepto-deuda"><strong>Es una deuda</strong> (se paga sí o sí)</label>
+                    </div>
+                    <span class="ui-ayuda">Por ejemplo una cuota, el alquiler o la tarjeta. Lo que no se pague en el mes aparece como pendiente y, cuando el mes termina, como impago. Al cargar el pago se propone el total que falta.</span>
+                </div>
+                @if (modelo.EsDeuda)
+                {
+                    <div>
+                        <label class="form-label" for="concepto-vence">Día de vencimiento</label>
+                        <InputNumber id="concepto-vence" class="form-control" style="max-width:8rem" @bind-Value="modelo.DiaVencimiento" min="1" max="31" placeholder="Opcional" />
+                        <ValidationMessage For="() => modelo.DiaVencimiento" />
+                        <span class="ui-ayuda">Día del mes en que vence. Si lo cargás, el inicio avisa cuando está por vencer o ya venció.</span>
+                    </div>
+                }
+            }
             <div>
                 <label class="form-label" for="concepto-desc">Descripción</label>
                 <InputTextArea id="concepto-desc" class="form-control" @bind-Value="modelo.Descripcion" rows="3" placeholder="Opcional" />
@@ -101,6 +120,8 @@
                 modelo.Nombre = concepto.Nombre;
                 modelo.Tipo = concepto.Tipo;
                 modelo.Descripcion = concepto.Descripcion;
+                modelo.EsDeuda = concepto.EsDeuda;
+                modelo.DiaVencimiento = concepto.DiaVencimiento;
                 rubrosSeleccionados = concepto.Rubros
                     .Select(cr => cr.RubroId)
                     .ToHashSet();
@@ -134,6 +155,8 @@
                 concepto.Nombre = modelo.Nombre;
                 concepto.Tipo = modelo.Tipo;
                 concepto.Descripcion = modelo.Descripcion;
+                concepto.EsDeuda = modelo.EsDeuda;
+                concepto.DiaVencimiento = modelo.DiaVencimiento;
                 await ConceptoService.UpdateAsync(concepto);
                 await ConceptoService.ActualizarRubrosAsync(Id.Value, rubrosSeleccionados);
             }
@@ -144,7 +167,9 @@
             {
                 Nombre = modelo.Nombre,
                 Tipo = modelo.Tipo,
-                Descripcion = modelo.Descripcion
+                Descripcion = modelo.Descripcion,
+                EsDeuda = modelo.EsDeuda,
+                DiaVencimiento = modelo.DiaVencimiento
             };
             await ConceptoService.CreateAsync(nuevo);
         }
@@ -153,6 +178,16 @@
     }
 
     private void Cancelar() => Nav.NavigateTo("/conceptos");
+
+    // Un ingreso no puede ser deuda, y sin deuda no hay vencimiento (así no queda
+    // una validación oculta bloqueando el guardado).
+    private void AjustarDeuda()
+    {
+        if (modelo.Tipo != TipoConcepto.Egreso)
+            modelo.EsDeuda = false;
+        if (!modelo.EsDeuda)
+            modelo.DiaVencimiento = null;
+    }
 
     private class ConceptoFormModel
     {
@@ -164,5 +199,10 @@
 
         [System.ComponentModel.DataAnnotations.StringLength(500)]
         public string? Descripcion { get; set; }
+
+        public bool EsDeuda { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Range(1, 31, ErrorMessage = "El día de vencimiento debe estar entre 1 y 31.")]
+        public int? DiaVencimiento { get; set; }
     }
 }

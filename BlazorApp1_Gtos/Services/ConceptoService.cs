@@ -40,8 +40,20 @@ public class ConceptoService
         return await query.AnyAsync();
     }
 
+    // Reglas de deuda: solo egresos pueden ser deuda, y el vencimiento solo vale en deudas.
+    private static void NormalizarDeuda(Concepto concepto)
+    {
+        if (concepto.Tipo != TipoConcepto.Egreso)
+            concepto.EsDeuda = false;
+        if (!concepto.EsDeuda)
+            concepto.DiaVencimiento = null;
+        if (concepto.DiaVencimiento is < 1 or > 31)
+            throw new InvalidOperationException("El día de vencimiento debe estar entre 1 y 31.");
+    }
+
     public async Task<Concepto> CreateAsync(Concepto concepto)
     {
+        NormalizarDeuda(concepto);
         concepto.FechaAlta = DateTime.UtcNow;
         _db.Conceptos.Add(concepto);
         await _db.SaveChangesAsync();
@@ -54,6 +66,9 @@ public class ConceptoService
         // que está en la base, así no se pisan relaciones ni datos que el cliente no debe cambiar.
         var existente = await _db.Conceptos.FindAsync(concepto.Id)
             ?? throw new InvalidOperationException("El concepto ya no existe.");
+        NormalizarDeuda(concepto);
+        existente.EsDeuda = concepto.EsDeuda;
+        existente.DiaVencimiento = concepto.DiaVencimiento;
         existente.Nombre = concepto.Nombre;
         existente.Tipo = concepto.Tipo;
         existente.Descripcion = concepto.Descripcion;

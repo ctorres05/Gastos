@@ -126,6 +126,12 @@ public static class ApiEndpoints
             await s.GetComparativoAnualAsync(anio));
         g.MapGet("/resumen-rubros", async (PresupuestoService s, int anio, int mes) =>
             await s.GetResumenPorRubroAsync(anio, mes));
+        g.MapGet("/deudas", async (PresupuestoService s, int anio, int mes) =>
+            await s.GetDeudasAsync(anio, mes));
+        g.MapGet("/deudas-anio", async (PresupuestoService s, int anio) =>
+            await s.GetDeudasAnioAsync(anio));
+        g.MapGet("/cumplimiento-deudas", async (PresupuestoService s, int meses) =>
+            await s.GetCumplimientoDeudasAsync(meses));
     }
 
     private static void MapPresupuestoPersonal(RouteGroupBuilder g)

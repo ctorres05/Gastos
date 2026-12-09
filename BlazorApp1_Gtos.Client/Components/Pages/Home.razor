@@ -52,6 +52,231 @@
             }
         </section>
 
+        @if (deudas.Any() || impagasAnterior.Any())
+        {
+            <section class="ui-panel ini-deudas-panel" aria-labelledby="ini-deudas">
+                <div class="ui-panel-head">
+                    <h2 class="ui-h2" id="ini-deudas">Deudas de @NombreMesMinuscula</h2>
+                    <a class="ini-ver" href="reportes/resumen-mensual">Ver en el resumen mensual</a>
+                </div>
+
+                @if (impagasAnterior.Any())
+                {
+                    var mesAnt = impagasAnterior[0];
+                    <div class="ini-deudas-aviso" role="status">
+                        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                        <span>
+                            <strong>@Formato.NombreMes(mesAnt.Mes) cerró con @impagasAnterior.Count @(impagasAnterior.Count == 1 ? "deuda impaga" : "deudas impagas") por @Formato.Pesos(impagasAnterior.Sum(d => d.Pendiente))</strong>
+                            (@string.Join(", ", impagasAnterior.Select(d => d.ConceptoNombre))). Queda registrada en ese mes; no se suma a @NombreMesMinuscula.
+                            <a href="reportes/resumen-mensual?mes=@mesAnt.Mes&anio=@mesAnt.Anio">Ver @Formato.NombreMes(mesAnt.Mes).ToLower(Formato.Ar)</a>
+                        </span>
+                    </div>
+                }
+
+                @if (deudas.Any())
+                {
+                    <dl class="ini-deudas-cifras">
+                        <div>
+                            <dt>Total a pagar en el mes</dt>
+                            <dd>@Formato.Pesos(totalDeudas)</dd>
+                            <dd class="ini-deudas-sub">@deudas.Count @(deudas.Count == 1 ? "deuda" : "deudas")</dd>
+                        </div>
+                        <div class="pos">
+                            <dt>Pagado</dt>
+                            <dd>@Formato.Pesos(pagadoDeudas)</dd>
+                            <dd class="ini-deudas-sub">@Formato.Porcentaje(pctPagado) del total</dd>
+                        </div>
+                        <div class="alerta">
+                            <dt>Falta pagar</dt>
+                            <dd>@Formato.Pesos(faltaDeudas)</dd>
+                            <dd class="ini-deudas-sub">@(abiertas == 0 ? "Todas pagadas" : $"{abiertas} {(abiertas == 1 ? "deuda abierta" : "deudas abiertas")}")</dd>
+                        </div>
+                        @if (vencidoDeudas > 0)
+                        {
+                            <div class="neg">
+                                <dt>Vencido sin pagar</dt>
+                                <dd>@Formato.Pesos(vencidoDeudas)</dd>
+                                <dd class="ini-deudas-sub">@TextoVencidas()</dd>
+                            </div>
+                        }
+                        else if (proxima is not null)
+                        {
+                            <div>
+                                <dt>Próximo vencimiento</dt>
+                                <dd>@Formato.Pesos(proxima.Pendiente)</dd>
+                                <dd class="ini-deudas-sub">@proxima.ConceptoNombre, @TextoVence(proxima)</dd>
+                            </div>
+                        }
+                        else
+                        {
+                            <div>
+                                <dt>Vencido sin pagar</dt>
+                                <dd>@Formato.Pesos(0)</dd>
+                                <dd class="ini-deudas-sub">Nada vencido</dd>
+                            </div>
+                        }
+                    </dl>
+
+                    <div class="ini-deudas-avance">
+                        <div class="ini-deudas-avance-titulo"><span>Avance de pago del mes</span><span>Pasó el @Formato.Porcentaje(avanceMes) del mes</span></div>
+                        <div class="ini-deudas-barra" role="img"
+                             aria-label="@($"Pagado {Formato.Porcentaje(pctPagado)}, vencido {Formato.Porcentaje(pctVencido)}, por pagar {Formato.Porcentaje(pctPorPagar)}; pasó el {Formato.Porcentaje(avanceMes)} del mes")">
+                            <span class="pagado" style="width:@Ancho(pctPagado)"></span>
+                            <span class="vencido" style="width:@Ancho(pctVencido)"></span>
+                            <span class="porpagar" style="width:@Ancho(pctPorPagar)"></span>
+                            <span class="hoy" style="left:@Ancho(avanceMes)"></span>
+                        </div>
+                        <div class="ini-deudas-leyenda" aria-hidden="true">
+                            <span><i class="pagado"></i>Pagado</span>
+                            <span><i class="vencido"></i>Vencido</span>
+                            <span><i class="porpagar"></i>Por pagar</span>
+                            <span><i class="hoy"></i>Hoy</span>
+                        </div>
+                    </div>
+
+                    @if (marcas.Any())
+                    {
+                        <div class="ini-cal">
+                            <h3 class="ui-h3">Calendario de vencimientos</h3>
+                            <div class="ini-cal-linea" role="list" aria-label="Vencimientos del mes">
+                                <div class="ini-cal-pista" aria-hidden="true"></div>
+                                <div class="ini-cal-pasado" style="width:@Ancho(PosicionDia(hoy.Day))" aria-hidden="true"></div>
+                                <span class="ini-cal-extremo inicio" aria-hidden="true">1</span>
+                                <span class="ini-cal-extremo fin" aria-hidden="true">@DateTime.DaysInMonth(hoy.Year, hoy.Month)</span>
+                                @foreach (var m in marcas)
+                                {
+                                    @* tabindex: la etiqueta también se abre al llegar con el teclado. *@
+                                    <div class="ini-cal-marca @m.Clase @(m.Abajo ? "abajo" : "") @LadoEtiqueta(m.Dia)"
+                                         style="left:@Ancho(PosicionDia(m.Dia))" role="listitem" tabindex="0">
+                                        <span class="ini-cal-nombre arriba" aria-hidden="true">@m.Etiqueta</span>
+                                        <span class="ini-cal-punto" aria-hidden="true"></span>
+                                        <span class="ini-cal-dia" aria-hidden="true">@m.Dia</span>
+                                        <span class="ini-cal-nombre debajo" aria-hidden="true">@m.Etiqueta</span>
+                                        <div class="ini-cal-tip">
+                                            <p class="ini-cal-tip-titulo">
+                                                Vence@(m.Deudas.Count > 1 ? "n" : "") el @m.Dia
+                                                <span>@m.Deudas.Count @(m.Deudas.Count == 1 ? "deuda" : "deudas")</span>
+                                            </p>
+                                            <ul>
+                                                @foreach (var d in m.Deudas)
+                                                {
+                                                    <li>
+                                                        <span class="ini-cal-tip-nombre">@d.ConceptoNombre</span>
+                                                        <span class="ini-cal-tip-monto">@(d.Pendiente > 0 ? $"Faltan {Formato.Pesos(d.Pendiente)}" : $"Pagada {Formato.Pesos(d.Pagado)}")</span>
+                                                        <EtiquetaDeuda Deuda="d" Hoy="hoy" />
+                                                    </li>
+                                                }
+                                            </ul>
+                                            @if (m.Deudas.Count > 1 && m.Deudas.Sum(d => d.Pendiente) > 0)
+                                            {
+                                                <p class="ini-cal-tip-total">Falta en total: <strong>@Formato.Pesos(m.Deudas.Sum(d => d.Pendiente))</strong></p>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                <div class="ini-cal-marca hoy" style="left:@Ancho(PosicionDia(hoy.Day))" aria-hidden="true" title="Hoy">
+                                    <span class="ini-cal-nombre"></span>
+                                    <span class="ini-cal-raya"></span>
+                                    <span class="ini-cal-dia">@hoy.Day</span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @* En la compu: tabla. En el celular: lista con el botón Pagar grande. *@
+                    <div class="ini-deudas-tabla table-responsive">
+                        <table class="ui-tabla">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Deuda</th>
+                                    <th scope="col">Vence</th>
+                                    <th scope="col" class="num">Previsto</th>
+                                    <th scope="col" class="num">Pagado</th>
+                                    <th scope="col" class="num">Falta</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col" class="acciones"><span class="visually-hidden">Pagar</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in deudas)
+                                {
+                                    var estado = d.Estado(hoy);
+                                    <tr class="@(estado == EstadoDeuda.Pagada ? "inactiva" : "")">
+                                        <th scope="row">@d.ConceptoNombre</th>
+                                        <td class="@(estado == EstadoDeuda.Vencida ? "neg fw-semibold" : "tenue")">@TextoVence(d)</td>
+                                        <td class="num tenue">@Formato.Pesos(d.Previsto)</td>
+                                        <td class="num">@Formato.Pesos(d.Pagado)</td>
+                                        <td class="num @(estado == EstadoDeuda.Vencida ? "neg" : "") fw-semibold">@Formato.Pesos(d.Pendiente)</td>
+                                        <td><EtiquetaDeuda Deuda="d" Hoy="hoy" /></td>
+                                        <td class="acciones">
+                                            @if (d.Pendiente > 0)
+                                            {
+                                                <a class="btn btn-sm @(estado == EstadoDeuda.Vencida ? "btn-primary" : "btn-outline-secondary")"
+                                                   href="gastos/nuevo?conceptoId=@d.ConceptoId"
+                                                   aria-label="@($"Pagar {d.ConceptoNombre}, faltan {Formato.Pesos(d.Pendiente)}")">Pagar</a>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th scope="row">Total</th>
+                                    <td></td>
+                                    <td class="num">@Formato.Pesos(totalDeudas)</td>
+                                    <td class="num pos">@Formato.Pesos(deudas.Sum(d => d.Pagado))</td>
+                                    <td class="num">@Formato.Pesos(faltaDeudas)</td>
+                                    <td></td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    <ul class="ini-deudas-lista">
+                        @foreach (var d in deudas)
+                        {
+                            var estado = d.Estado(hoy);
+                            <li class="ini-deuda">
+                                <span class="ini-deuda-nombre">@d.ConceptoNombre <EtiquetaDeuda Deuda="d" Hoy="hoy" /></span>
+                                <span class="ini-deuda-detalle @(estado == EstadoDeuda.Vencida ? "neg" : "")">@DetalleDeuda(d)</span>
+                                @if (d.Pendiente > 0)
+                                {
+                                    <a class="btn @(estado == EstadoDeuda.Vencida ? "btn-primary" : "btn-outline-secondary") ini-deuda-pagar"
+                                       href="gastos/nuevo?conceptoId=@d.ConceptoId"
+                                       aria-label="@($"Pagar {d.ConceptoNombre}, faltan {Formato.Pesos(d.Pendiente)}")">Pagar</a>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (cumplimiento.Any(c => c.TieneDeudas))
+                {
+                    <div class="ini-cumpl">
+                        <div class="ini-cumpl-titulo">
+                            <h3 class="ui-h3">Cumplimiento de los últimos @cumplimiento.Count meses</h3>
+                            <span class="ui-muted">Porcentaje de las deudas pagadas dentro de su mes</span>
+                        </div>
+                        <ol class="ini-cumpl-barras">
+                            @foreach (var c in cumplimiento)
+                            {
+                                var clase = !c.TieneDeudas ? "vacio" : c.EnCurso ? "curso" : c.CantidadImpagas > 0 ? "impaga" : "ok";
+                                <li class="@clase">
+                                    <span class="ini-cumpl-valor">
+                                        @(c.TieneDeudas ? Formato.Porcentaje(c.Porcentaje) : "—")@(c.EnCurso && c.TieneDeudas ? " · en curso" : "")
+                                    </span>
+                                    <span class="ini-cumpl-barra" style="height:@Ancho(c.TieneDeudas ? Math.Max(c.Porcentaje, 3) : 0)" aria-hidden="true"></span>
+                                    <span class="ini-cumpl-mes">@Formato.MesCorto(c.Mes)</span>
+                                </li>
+                            }
+                        </ol>
+                        <p class="ui-nota mb-0">En rojo, los meses que cerraron con alguna deuda impaga.</p>
+                    </div>
+                }
+            </section>
+        }
+
         <div class="ini-cols">
             <section class="ui-panel" aria-labelledby="ini-rubros">
                 <div class="ui-panel-head">
@@ -138,6 +363,23 @@
     private List<ResumenConceptoDto>? conceptos;
     private List<ResumenRubroDto> rubros = [];
     private List<Gasto> ultimos = [];
+    private List<DeudaMesDto> deudas = [];
+    // Deudas que quedaron sin pagar el mes pasado: solo se informan, no pasan a este mes.
+    private List<DeudaMesDto> impagasAnterior = [];
+    private List<CumplimientoDeudasMesDto> cumplimiento = [];
+    private DeudaMesDto? proxima;
+    private List<MarcaCalendario> marcas = [];
+    private decimal totalDeudas, pagadoDeudas, faltaDeudas, vencidoDeudas;
+    private decimal pctPagado, pctVencido, pctPorPagar;
+    private int abiertas;
+
+    // Un día del calendario de vencimientos. Si varias deudas vencen el mismo día, la etiqueta
+    // dice "N deudas" y los nombres van en Detalle (se ven al pasar el mouse).
+    // Abajo: el nombre va debajo de la línea porque arriba chocaría con el anterior.
+    private record MarcaCalendario(int Dia, string Etiqueta, List<DeudaMesDto> Deudas, string Clase, bool Abajo);
+
+    // Días de separación que necesita una etiqueta para no pisar a la vecina del mismo lado.
+    private const int DiasEntreEtiquetas = 4;
 
     private decimal ingresos, egresos, previsto, balance, avanceMes;
     private decimal? uso;
@@ -159,7 +401,137 @@
         {
             // Si falla, el inicio muestra el estado vacío con el acceso para crear el presupuesto.
             conceptos = [];
+            return;
         }
+
+        try
+        {
+            var anterior = hoy.AddMonths(-1);
+            var tActual = PresupuestoService.GetDeudasAsync(hoy.Year, hoy.Month);
+            var tAnterior = PresupuestoService.GetDeudasAsync(anterior.Year, anterior.Month);
+            var tCumplimiento = PresupuestoService.GetCumplimientoDeudasAsync(6);
+            await Task.WhenAll(tActual, tAnterior, tCumplimiento);
+            impagasAnterior = tAnterior.Result.Where(d => d.Estado(hoy) == EstadoDeuda.Impaga).ToList();
+            cumplimiento = tCumplimiento.Result;
+            CalcularDeudas(tActual.Result);
+        }
+        catch
+        {
+            // Si no se pueden leer las deudas, el inicio se muestra igual, sin ese panel.
+        }
+    }
+
+    private void CalcularDeudas(List<DeudaMesDto> lista)
+    {
+        // Primero las vencidas, después las abiertas por vencimiento y al final las pagadas.
+        deudas = lista
+            .OrderBy(d => d.Estado(hoy) switch { EstadoDeuda.Vencida => 0, EstadoDeuda.Pagada => 2, _ => 1 })
+            .ThenBy(d => d.DiaVencimiento ?? 99)
+            .ThenBy(d => d.ConceptoNombre)
+            .ToList();
+
+        totalDeudas = deudas.Sum(d => d.Previsto);
+        // Lo pagado de más en una deuda no tapa lo que falta en otra.
+        pagadoDeudas = deudas.Sum(d => Math.Min(d.Pagado, d.Previsto));
+        faltaDeudas = deudas.Sum(d => d.Pendiente);
+        vencidoDeudas = deudas.Where(d => d.Estado(hoy) == EstadoDeuda.Vencida).Sum(d => d.Pendiente);
+        abiertas = deudas.Count(d => d.Pendiente > 0);
+
+        pctPagado = totalDeudas > 0 ? pagadoDeudas / totalDeudas * 100 : 0;
+        pctVencido = totalDeudas > 0 ? vencidoDeudas / totalDeudas * 100 : 0;
+        pctPorPagar = Math.Max(100 - pctPagado - pctVencido, 0);
+
+        proxima = deudas
+            .Where(d => d.Pendiente > 0 && d.Vencimiento is DateTime v && v >= hoy)
+            .OrderBy(d => d.Vencimiento)
+            .FirstOrDefault();
+
+        // Cada etiqueta va arriba si hay lugar; si no, abajo. Si tampoco hay lugar abajo,
+        // va del lado donde la vecina quedó más lejos (el texto largo se corta con "…").
+        marcas = [];
+        int ultimoArriba = -99, ultimoAbajo = -99;
+        foreach (var g in deudas.Where(d => d.Vencimiento is not null)
+                                .GroupBy(d => d.Vencimiento!.Value.Day)
+                                .OrderBy(g => g.Key))
+        {
+            var dia = g.Key;
+            var abajo = dia - ultimoArriba < DiasEntreEtiquetas
+                        && (dia - ultimoAbajo >= DiasEntreEtiquetas || ultimoAbajo < ultimoArriba);
+            if (abajo) ultimoAbajo = dia; else ultimoArriba = dia;
+
+            var delDia = g.ToList();
+            marcas.Add(new MarcaCalendario(
+                dia,
+                delDia.Count == 1 ? delDia[0].ConceptoNombre : $"{delDia.Count} deudas",
+                delDia,
+                ClaseMarca(g.Select(d => d.Estado(hoy))),
+                abajo));
+        }
+    }
+
+    // El estado más urgente del día manda el color de la marca.
+    private static string ClaseMarca(IEnumerable<EstadoDeuda> estados)
+    {
+        var lista = estados.ToList();
+        if (lista.Contains(EstadoDeuda.Vencida)) return "vencida";
+        if (lista.Contains(EstadoDeuda.Parcial)) return "parcial";
+        if (lista.Contains(EstadoDeuda.Pendiente)) return "pendiente";
+        return "pagada";
+    }
+
+    // La etiqueta flotante se abre centrada, salvo cerca de los bordes: ahí se alinea
+    // hacia adentro para no salirse del panel.
+    private string LadoEtiqueta(int dia)
+    {
+        var pos = PosicionDia(dia);
+        return pos < 20 ? "tip-izq" : pos > 80 ? "tip-der" : "";
+    }
+
+    // Posición de un día en la línea del mes, de 0 a 100.
+    private decimal PosicionDia(int dia)
+    {
+        var dias = DateTime.DaysInMonth(hoy.Year, hoy.Month);
+        return (decimal)(dia - 1) / (dias - 1) * 100;
+    }
+
+    private string TextoVencidas()
+    {
+        var vencidas = deudas.Where(d => d.Estado(hoy) == EstadoDeuda.Vencida).ToList();
+        return vencidas.Count == 1
+            ? $"{vencidas[0].ConceptoNombre}, venció el {vencidas[0].Vencimiento!.Value.Day}"
+            : $"{vencidas.Count} deudas vencidas";
+    }
+
+    // "Venció el 8" / "Hoy" / "Mañana" / "12 · en 3 días" / "20" / "—".
+    private string TextoVence(DeudaMesDto d)
+    {
+        if (d.Vencimiento is not DateTime vence) return "—";
+        if (d.Pendiente == 0) return vence.Day.ToString();
+        var dias = (vence - hoy).Days;
+        if (dias < 0) return $"Venció el {vence.Day}";
+        if (dias == 0) return "Hoy";
+        if (dias == 1) return "Mañana";
+        if (dias <= 7) return $"{vence.Day} · en {dias} días";
+        return vence.Day.ToString();
+    }
+
+    // "Faltan $X de $Y, vence el 10" / "Pagaste $Y".
+    private string DetalleDeuda(DeudaMesDto d)
+    {
+        if (d.Pendiente == 0)
+            return $"Pagaste {Formato.Pesos(d.Pagado)}";
+        var texto = d.Pagado > 0
+            ? $"Faltan {Formato.Pesos(d.Pendiente)} de {Formato.Pesos(d.Previsto)}"
+            : $"Faltan {Formato.Pesos(d.Pendiente)}";
+        if (d.Vencimiento is DateTime vence)
+        {
+            var dias = (vence - hoy).Days;
+            if (dias < 0) texto += $", venció el {vence.Day}";
+            else if (dias == 0) texto += ", vence hoy";
+            else if (dias == 1) texto += ", vence mañana";
+            else texto += $", vence el {vence.Day}";
+        }
+        return texto;
     }
 
     private void Calcular(List<ResumenConceptoDto> resumen, List<ResumenRubroDto> porRubro, List<Gasto> gastos)

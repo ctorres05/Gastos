@@ -86,6 +86,12 @@ public class PresupuestoApi(HttpClient http, NavigationManager nav) : ApiBase(ht
         GetAsync<List<ComparativoMesDto>>($"{B}/comparativo-anual" + Query(Q("anio", anio)));
     public Task<List<ResumenRubroDto>> GetResumenPorRubroAsync(int anio, int mes) =>
         GetAsync<List<ResumenRubroDto>>($"{B}/resumen-rubros" + Query(Q("anio", anio), Q("mes", mes)));
+    public Task<List<DeudaMesDto>> GetDeudasAsync(int anio, int mes) =>
+        GetAsync<List<DeudaMesDto>>($"{B}/deudas" + Query(Q("anio", anio), Q("mes", mes)));
+    public Task<List<DeudaMesDto>> GetDeudasAnioAsync(int anio) =>
+        GetAsync<List<DeudaMesDto>>($"{B}/deudas-anio" + Query(Q("anio", anio)));
+    public Task<List<CumplimientoDeudasMesDto>> GetCumplimientoDeudasAsync(int meses) =>
+        GetAsync<List<CumplimientoDeudasMesDto>>($"{B}/cumplimiento-deudas" + Query(Q("meses", meses)));
 }
 
 public class PresupuestoPersonalApi(HttpClient http, NavigationManager nav) : ApiBase(http, nav)

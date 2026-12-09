@@ -112,7 +112,10 @@
                                 {
                                     <tr>
                                         <th scope="row">@detalle.Concepto?.Nombre</th>
-                                        <td>@if (detalle.Concepto is not null) { <Etiqueta Tipo="detalle.Concepto.Tipo" /> }</td>
+                                        <td>
+                                            @if (detalle.Concepto is not null) { <Etiqueta Tipo="detalle.Concepto.Tipo" /> }
+                                            @if (detalle.Concepto?.EsDeuda == true) { <span class="ui-etiqueta alerta sin-punto ms-1">Deuda</span> }
+                                        </td>
                                         <td class="pre-col-importe">
                                             <InputDecimal class="form-control form-control-sm text-end"
                                                           @bind-Value="detalle.ImportePresupuestado" />
@@ -149,6 +152,10 @@
                 <div><dt>Egresos previstos</dt><dd>@Formato.Pesos(egresos)</dd></div>
                 <div class="pre-balance"><dt>Queda para ahorro</dt><dd class="@(balance < 0 ? "neg" : "pos")">@Formato.PesosNegativo(balance)</dd></div>
             </dl>
+            @if (detalles.Any(d => d.Concepto?.EsDeuda == true && d.ImportePresupuestado == 0))
+            {
+                <p class="ui-nota">Hay deudas con importe en $0: así no van a figurar como pendientes.</p>
+            }
             @if (balance < 0)
             {
                 <p class="ui-nota neg">Los egresos previstos superan a los ingresos.</p>

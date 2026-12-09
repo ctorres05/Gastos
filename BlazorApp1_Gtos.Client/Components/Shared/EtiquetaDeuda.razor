@@ -1,0 +1,28 @@
+@* Estado de una deuda del mes: Pagada (verde), Pendiente (neutra), Parcial (ámbar),
+   Vencida o Impaga (rojo). La fecha de referencia es hoy salvo que se indique otra. *@
+
+<span class="ui-etiqueta @Clase">@Texto</span>
+
+@code {
+    [Parameter, EditorRequired] public DeudaMesDto Deuda { get; set; } = default!;
+    [Parameter] public DateTime? Hoy { get; set; }
+
+    private EstadoDeuda Estado => Deuda.Estado(Hoy ?? DateTime.Today);
+
+    private string Clase => Estado switch
+    {
+        EstadoDeuda.Pagada => "activo",
+        EstadoDeuda.Parcial => "alerta",
+        EstadoDeuda.Vencida or EstadoDeuda.Impaga => "peligro",
+        _ => "egreso"
+    };
+
+    private string Texto => Estado switch
+    {
+        EstadoDeuda.Pagada => "Pagada",
+        EstadoDeuda.Parcial => "Pago parcial",
+        EstadoDeuda.Vencida => "Vencida",
+        EstadoDeuda.Impaga => "Impaga",
+        _ => "Pendiente"
+    };
+}

@@ -68,6 +68,53 @@
                 </dl>
             </section>
 
+            @if (deudas.Any())
+            {
+                var faltaDeudas = deudas.Sum(d => d.Pendiente);
+                <section class="ui-panel sin-relleno">
+                    <div class="ui-panel-head">
+                        <h2 class="ui-h2">Deudas</h2>
+                        <span class="ui-muted">
+                            @(faltaDeudas > 0
+                                ? $"Falta pagar {Formato.Pesos(faltaDeudas)} de {Formato.Pesos(deudas.Sum(d => d.Previsto))}"
+                                : "Todas pagadas")
+                        </span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="ui-tabla">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Deuda</th>
+                                    <th scope="col" class="num">Previsto</th>
+                                    <th scope="col" class="num">Pagado</th>
+                                    <th scope="col" class="num">Falta</th>
+                                    <th scope="col">Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var d in deudas)
+                                {
+                                    <tr>
+                                        <th scope="row">
+                                            @d.ConceptoNombre
+                                            @if (d.DiaVencimiento is int dia)
+                                            {
+                                                <span class="d-block ui-muted fw-normal">Vence el día @dia</span>
+                                            }
+                                        </th>
+                                        <td class="num tenue">@Formato.Pesos(d.Previsto)</td>
+                                        <td class="num">@Formato.Pesos(d.Pagado)</td>
+                                        <td class="num @(d.Pendiente > 0 ? "neg" : "")">@Formato.Pesos(d.Pendiente)</td>
+                                        <td><EtiquetaDeuda Deuda="d" /></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="ui-nota px-3 pb-3">Lo que no se paga dentro del mes queda como impago en este mes; no pasa al mes siguiente.</p>
+                </section>
+            }
+
             <div class="ui-seg res-vista" role="tablist" aria-label="Agrupar por">
                 <button type="button" role="tab" aria-selected="@(!verPorRubro ? "true" : "false")"
                         class="ui-seg-op @(!verPorRubro ? "activo" : "")" @onclick="() => verPorRubro = false">Por concepto</button>
@@ -107,7 +154,10 @@
                                         // Diferencia = previsto - real. En egresos, negativo es malo; en ingresos, negativo es bueno.
                                         var mal = esIngreso ? r.Diferencia > 0 : r.Diferencia < 0;
                                         <tr>
-                                            <th scope="row">@r.ConceptoNombre</th>
+                                            <th scope="row">
+                                                @r.ConceptoNombre
+                                                @if (r.EsDeuda) { <span class="ui-etiqueta alerta sin-punto ms-1">Deuda</span> }
+                                            </th>
                                             <td class="num">@Formato.Pesos(r.Gastado)</td>
                                             <td class="num tenue">@Formato.Pesos(r.Presupuestado)</td>
                                             <td class="ui-col-barra"><BarraUso Porcentaje="@(r.Presupuestado == 0 ? null : r.PorcentajeEjecucion)" EsIngreso="esIngreso" /></td>
@@ -197,6 +247,7 @@
 
     private List<ResumenConceptoDto>? resumen;
     private List<ResumenRubroDto>? resumenRubro;
+    private List<DeudaMesDto> deudas = [];
     private int mes = DateTime.Now.Month;
     private int anio = DateTime.Now.Year;
     private bool cargando;
@@ -228,6 +279,7 @@
         {
             var nuevoResumen = await PresupuestoService.GetResumenMensualAsync(anio, mes);
             resumenRubro = await PresupuestoService.GetResumenPorRubroAsync(anio, mes);
+            deudas = await PresupuestoService.GetDeudasAsync(anio, mes);
             resumen = nuevoResumen;
         }
         catch (Exception ex)

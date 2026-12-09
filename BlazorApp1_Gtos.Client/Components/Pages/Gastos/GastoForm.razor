@@ -35,7 +35,44 @@
                             Placeholder="Escribí para buscar un concepto" />
         </div>
 
-        @if (conceptoId > 0 && presupuestoDetalle is not null)
+        @if (conceptoId > 0 && presupuestoDetalle is not null && EsDeuda)
+        {
+            // Deuda: lo que importa es cuánto falta pagar del total previsto en el mes.
+            var previsto = presupuestoDetalle.ImportePresupuestado;
+            var pendiente = Math.Max(previsto - totalGastado, 0);
+            var exceso = importe - pendiente;
+            decimal? pct = previsto > 0 ? totalGastado / previsto * 100 : null;
+            <div class="gas-contexto" aria-live="polite">
+                <div class="gas-contexto-texto">
+                    <span class="ui-etiqueta alerta sin-punto me-1">Deuda</span>
+                    @if (pendiente == 0)
+                    {
+                        <span class="pos">Esta deuda ya está pagada en @Formato.Periodo(fecha.Month, fecha.Year) (@Formato.Pesos(totalGastado) de @Formato.Pesos(previsto)).</span>
+                    }
+                    else if (Id > 0)
+                    {
+                        <span>Deuda de @Formato.Pesos(previsto) en el mes. Sin contar este pago faltan <strong>@Formato.Pesos(pendiente)</strong>.</span>
+                    }
+                    else
+                    {
+                        <span>
+                            Deuda de @Formato.Pesos(previsto) en el mes@(totalGastado > 0 ? $", ya se pagaron {Formato.Pesos(totalGastado)}" : "").
+                            El importe propone <strong>el total que falta: @Formato.Pesos(pendiente)</strong>. Si pagás una parte, cambialo y el resto queda pendiente.
+                        </span>
+                    }
+                    @if (DiaVencimiento is int dia)
+                    {
+                        <span class="d-block ui-muted">Vence el día @dia de cada mes.</span>
+                    }
+                    @if (exceso > 0)
+                    {
+                        <span class="d-block neg">Con este importe pagás @Formato.Pesos(exceso) más de lo que falta.</span>
+                    }
+                </div>
+                <BarraUso Porcentaje="pct" />
+            </div>
+        }
+        else if (conceptoId > 0 && presupuestoDetalle is not null)
         {
             var previsto = presupuestoDetalle.ImportePresupuestado;
             var saldo = previsto - totalGastado;
@@ -98,6 +135,8 @@
     [Parameter] public int? Id { get; set; }
     [SupplyParameterFromQuery] public int mes { get; set; } = DateTime.Now.Month;
     [SupplyParameterFromQuery] public int anio { get; set; } = DateTime.Now.Year;
+    // Desde "Pagar" en el inicio llega el concepto de la deuda ya elegido.
+    [SupplyParameterFromQuery(Name = "conceptoId")] public int ConceptoIdQuery { get; set; }
 
     private List<Concepto> conceptos = [];
     private int conceptoId = 0;
@@ -111,6 +150,13 @@
     private PresupuestoMensual? presupuestoActual;
     private PresupuestoMensualDetalle? presupuestoDetalle;
     private decimal totalGastado = 0;
+    // Último importe que propuso el formulario para pagar una deuda. Si el usuario no lo
+    // cambió, se vuelve a proponer al cambiar de concepto o de mes.
+    private decimal importePropuesto = 0;
+
+    private Concepto? ConceptoElegido => conceptos.FirstOrDefault(c => c.Id == conceptoId);
+    private bool EsDeuda => ConceptoElegido?.EsDeuda == true;
+    private int? DiaVencimiento => ConceptoElegido?.DiaVencimiento;
 
     protected override async Task OnInitializedAsync()
     {
@@ -132,13 +178,37 @@
         }
         else
         {
-            presupuestoActual = await PresupuestoService.GetByPeriodoAsync(anio, mes);
+            // El saldo se calcula con el presupuesto del mes de la fecha (hoy), que es
+            // donde se va a guardar el gasto, y no con el mes que se venía mirando.
+            presupuestoActual = await PresupuestoService.GetByPeriodoAsync(fecha.Year, fecha.Month);
+            if (presupuestoActual is null)
+                advertenciaMsg = AvisoSinPresupuesto();
+            if (ConceptoIdQuery > 0 && conceptos.Any(c => c.Id == ConceptoIdQuery))
+            {
+                conceptoId = ConceptoIdQuery;
+                await ActualizarIndicador();
+                ProponerPagoDeuda();
+            }
         }
+    }
+
+    private string AvisoSinPresupuesto() =>
+        $"No existe presupuesto para {Formato.Periodo(fecha.Month, fecha.Year)}. Creá el presupuesto de ese mes para poder guardar el gasto.";
+
+    // Al elegir una deuda en un gasto nuevo, propone pagar todo lo que falta del mes.
+    // No pisa un importe que el usuario ya escribió.
+    private void ProponerPagoDeuda()
+    {
+        if (Id > 0 || !EsDeuda || presupuestoDetalle is null) return;
+        if (importe != 0 && importe != importePropuesto) return;
+        importe = Math.Max(presupuestoDetalle.ImportePresupuestado - totalGastado, 0);
+        importePropuesto = importe;
     }
 
     private async Task OnConceptoCambiado()
     {
-        await ActualizarIndicador();
+        await ActualizarIndicador(excluirId: Id ?? 0);
+        ProponerPagoDeuda();
     }
 
     private async Task OnFechaCambiada(ChangeEventArgs e)
@@ -147,11 +217,9 @@
         {
             fecha = nuevaFecha.Kind == DateTimeKind.Utc ? nuevaFecha : DateTime.SpecifyKind(nuevaFecha, DateTimeKind.Utc);
             presupuestoActual = await PresupuestoService.GetByPeriodoAsync(fecha.Year, fecha.Month);
-            if (presupuestoActual is null)
-                advertenciaMsg = $"No existe presupuesto para {fecha:MMMM yyyy}. Podra guardar el gasto pero no tendra presupuesto asociado.";
-            else
-                advertenciaMsg = "";
-            await ActualizarIndicador();
+            advertenciaMsg = presupuestoActual is null ? AvisoSinPresupuesto() : "";
+            await ActualizarIndicador(excluirId: Id ?? 0);
+            ProponerPagoDeuda();
         }
     }
 
@@ -190,7 +258,7 @@
         presupuestoActual = await PresupuestoService.GetByPeriodoAsync(fecha.Year, fecha.Month);
         if (presupuestoActual is null)
         {
-            errorMsg = $"No existe presupuesto para {fecha:MMMM yyyy}. Cree el presupuesto primero.";
+            errorMsg = AvisoSinPresupuesto();
             guardando = false;
             return;
         }

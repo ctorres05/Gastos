@@ -233,3 +233,403 @@ strong.excedido { color: var(--ui-peligro); }
         display: none;
     }
 }
+
+/* ── Deudas del mes ────────────────────── */
+.ini-deudas-panel {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.ini-deudas-panel > .ui-panel-head {
+    margin-bottom: 0;
+}
+
+.ini-deudas-aviso {
+    display: flex;
+    gap: .75rem;
+    align-items: flex-start;
+    padding: .75rem 1rem;
+    border-radius: var(--ui-radio-control);
+    background: var(--ui-peligro-suave);
+    border: 1px solid var(--ui-peligro-borde);
+    color: var(--ui-peligro-fuerte);
+    font-size: .9rem;
+}
+
+.ini-deudas-aviso a {
+    color: inherit;
+    font-weight: 600;
+}
+
+.ini-deudas-cifras {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+
+.ini-deudas-cifras > div {
+    padding: .875rem 1rem;
+    border-radius: var(--ui-radio-control);
+    background: var(--ui-hundido);
+}
+
+.ini-deudas-cifras dt {
+    font-size: .8rem;
+    font-weight: 500;
+}
+
+.ini-deudas-cifras dd {
+    margin: .2rem 0 0;
+    font-size: 1.375rem;
+    font-weight: 700;
+}
+
+.ini-deudas-cifras dd.ini-deudas-sub {
+    margin: 0;
+    font-size: .75rem;
+    font-weight: 500;
+}
+
+.ini-deudas-cifras > div:not(.pos):not(.alerta):not(.neg) dt,
+.ini-deudas-cifras > div:not(.pos):not(.alerta):not(.neg) .ini-deudas-sub { color: var(--ui-suave); }
+.ini-deudas-cifras > div.pos { background: var(--ui-ingreso-suave); color: var(--ui-ingreso); }
+.ini-deudas-cifras > div.alerta { background: var(--ui-alerta-suave); color: var(--ui-alerta); }
+.ini-deudas-cifras > div.neg { background: var(--ui-peligro-suave); color: var(--ui-peligro-fuerte); }
+
+/* Barra de avance: pagado, vencido y por pagar, con la marca de hoy */
+.ini-deudas-avance {
+    display: grid;
+    gap: .5rem;
+}
+
+.ini-deudas-avance-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .5rem;
+    font-size: .8rem;
+    color: var(--ui-suave);
+}
+
+.ini-deudas-barra {
+    position: relative;
+    display: flex;
+    height: .875rem;
+    border-radius: 999px;
+    background: var(--ui-hundido);
+}
+
+.ini-deudas-barra > span:first-child { border-radius: 999px 0 0 999px; }
+.ini-deudas-barra > span:nth-child(3) { border-radius: 0 999px 999px 0; }
+
+.ini-deudas-barra .hoy {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    background: var(--ui-tinta);
+}
+
+.pagado { background: var(--ui-ingreso); }
+.vencido { background: var(--ui-peligro); }
+.porpagar { background: var(--ui-linea-fuerte); }
+
+.ini-deudas-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: .75rem;
+    color: var(--ui-suave);
+}
+
+.ini-deudas-leyenda span {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.ini-deudas-leyenda i {
+    width: .625rem;
+    height: .625rem;
+    border-radius: 3px;
+}
+
+.ini-deudas-leyenda i.hoy {
+    width: 2px;
+    height: .75rem;
+    border-radius: 0;
+    background: var(--ui-tinta);
+}
+
+/* Calendario de vencimientos */
+.ini-cal {
+    display: grid;
+    gap: .625rem;
+}
+
+.ini-cal-linea {
+    position: relative;
+    height: 4.75rem;
+    margin: 0 1.5rem;
+}
+
+.ini-cal-pista,
+.ini-cal-pasado {
+    position: absolute;
+    left: 0;
+    top: 1.5rem;
+    height: 4px;
+    border-radius: 999px;
+}
+
+.ini-cal-pista { right: 0; background: var(--ui-hundido); }
+.ini-cal-pasado { background: var(--ui-linea-hover); }
+
+.ini-cal-extremo {
+    position: absolute;
+    top: 2.25rem;
+    font-size: .75rem;
+    color: var(--ui-suave);
+}
+
+.ini-cal-extremo.inicio { left: -1.25rem; }
+.ini-cal-extremo.fin { right: -1.5rem; }
+
+.ini-cal-marca {
+    position: absolute;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+    font-size: .75rem;
+    white-space: nowrap;
+}
+
+.ini-cal-nombre {
+    height: 1rem;
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1rem;
+    font-weight: 600;
+}
+
+.ini-cal-marca .debajo,
+.ini-cal-marca.abajo .arriba { visibility: hidden; }
+.ini-cal-marca.abajo .debajo { visibility: visible; }
+
+.ini-cal-punto {
+    width: .875rem;
+    height: .875rem;
+    margin: .125rem 0;
+    border-radius: 50%;
+    border: 3px solid var(--ui-superficie);
+    box-shadow: 0 0 0 1px currentColor;
+    background: currentColor;
+}
+
+.ini-cal-raya {
+    width: 2px;
+    height: 1.125rem;
+    background: var(--ui-tinta);
+}
+
+.ini-cal-dia { color: var(--ui-suave); }
+
+/* Etiqueta flotante con las deudas del día: al pasar el mouse o al llegar con el teclado */
+.ini-cal-marca:not(.hoy) { cursor: default; border-radius: 6px; }
+.ini-cal-marca:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 2px; }
+.ini-cal-marca:hover,
+.ini-cal-marca:focus-within { z-index: 5; }
+
+.ini-cal-tip {
+    position: absolute;
+    top: calc(100% + .375rem);
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    width: max-content;
+    min-width: 14rem;
+    max-width: 20rem;
+    padding: .75rem .875rem;
+    border-radius: var(--ui-radio-control);
+    background: var(--ui-superficie);
+    border: 1px solid var(--ui-linea-fuerte);
+    box-shadow: 0 6px 16px var(--ui-sombra);
+    color: var(--ui-tinta);
+    font-size: .8rem;
+    white-space: normal;
+    text-align: left;
+}
+
+.ini-cal-marca.tip-izq .ini-cal-tip { left: -.5rem; transform: none; }
+.ini-cal-marca.tip-der .ini-cal-tip { left: auto; right: -.5rem; transform: none; }
+
+.ini-cal-marca:hover .ini-cal-tip,
+.ini-cal-marca:focus-within .ini-cal-tip { display: block; }
+
+.ini-cal-tip-titulo {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 0 .5rem;
+    font-weight: 700;
+}
+
+.ini-cal-tip-titulo span { color: var(--ui-suave); font-weight: 500; }
+
+.ini-cal-tip ul {
+    display: grid;
+    gap: .5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ini-cal-tip li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .1rem .75rem;
+    align-items: center;
+}
+
+.ini-cal-tip-nombre { font-weight: 600; }
+.ini-cal-tip-monto { grid-column: 1; color: var(--ui-suave); }
+.ini-cal-tip li > :last-child { grid-column: 2; grid-row: 1 / span 2; }
+
+.ini-cal-tip-total {
+    margin: .625rem 0 0;
+    padding-top: .5rem;
+    border-top: 1px solid var(--ui-linea);
+}
+
+.ini-cal-marca.pagada { color: var(--ui-ingreso); }
+.ini-cal-marca.vencida { color: var(--ui-peligro); }
+.ini-cal-marca.parcial { color: var(--ui-alerta); }
+.ini-cal-marca.parcial .ini-cal-punto { background: var(--ui-alerta-suave); }
+.ini-cal-marca.pendiente { color: var(--ui-suave); }
+.ini-cal-marca.pendiente .ini-cal-punto { background: var(--ui-superficie); }
+.ini-cal-marca.hoy { color: var(--ui-tinta); z-index: 1; }
+.ini-cal-marca.hoy .ini-cal-nombre,
+.ini-cal-marca.hoy .ini-cal-dia { font-weight: 700; color: var(--ui-tinta); }
+
+/* Tabla (compu) y lista (celular) */
+.ini-deudas-tabla {
+    border: 1px solid var(--ui-linea);
+    border-radius: var(--ui-radio-control);
+}
+
+.ini-deudas-lista {
+    display: none;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.ini-deuda {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .2rem 1rem;
+    padding: .75rem 0;
+    border-top: 1px solid var(--ui-linea);
+    font-size: .92rem;
+}
+
+.ini-deuda:first-child { border-top: 0; padding-top: 0; }
+
+.ini-deuda-nombre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    font-weight: 600;
+}
+
+.ini-deuda-detalle {
+    grid-column: 1;
+    font-size: .8rem;
+    color: var(--ui-suave);
+}
+
+.ini-deuda-detalle.neg { color: var(--ui-peligro); font-weight: 600; }
+
+.ini-deuda-pagar {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Cumplimiento de los últimos meses */
+.ini-cumpl {
+    display: grid;
+    gap: .75rem;
+}
+
+.ini-cumpl-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .5rem;
+    font-size: .8rem;
+}
+
+.ini-cumpl-barras {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ini-cumpl-barras li {
+    display: grid;
+    grid-template-rows: auto 7rem auto;
+    justify-items: center;
+    align-items: end;
+    gap: .375rem;
+    font-size: .75rem;
+}
+
+.ini-cumpl-valor { font-weight: 600; text-align: center; }
+
+.ini-cumpl-barra {
+    width: 100%;
+    max-width: 3.5rem;
+    border-radius: 6px 6px 0 0;
+    background: var(--ui-ingreso);
+    align-self: end;
+}
+
+.ini-cumpl-barras li.impaga .ini-cumpl-valor { color: var(--ui-peligro); }
+.ini-cumpl-barras li.impaga .ini-cumpl-barra { background: var(--ui-peligro); }
+.ini-cumpl-barras li.curso .ini-cumpl-valor { color: var(--ui-suave); }
+.ini-cumpl-barras li.curso .ini-cumpl-barra { background: var(--ui-linea-hover); }
+.ini-cumpl-barras li.vacio .ini-cumpl-valor { color: var(--ui-suave); }
+
+.ini-cumpl-mes {
+    width: 100%;
+    padding-top: .375rem;
+    border-top: 1px solid var(--ui-linea);
+    text-align: center;
+    color: var(--ui-suave);
+}
+
+@media (max-width: 900px) {
+    .ini-deudas-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* En el celular: lista en lugar de tabla, sin calendario ni gráfico (como en la propuesta). */
+@media (max-width: 640px) {
+    .ini-deudas-tabla,
+    .ini-cal,
+    .ini-cumpl { display: none; }
+    .ini-deudas-lista { display: block; }
+}

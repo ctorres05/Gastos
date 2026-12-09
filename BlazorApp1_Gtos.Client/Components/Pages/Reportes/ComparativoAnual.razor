@@ -37,6 +37,157 @@
                 <div><dt>Meses con presupuesto</dt><dd>@conDatos.Count de 12</dd></div>
             </dl>
 
+            @if (deudasMes.Any(d => d.TieneDeudas))
+            {
+                var cerrados = deudasMes.Where(d => d.TieneDeudas && d.Cerrado).ToList();
+                var prevCerr = cerrados.Sum(d => d.Previsto);
+                var pagCerr = cerrados.Sum(d => d.Pagado);
+                var impCerr = cerrados.Sum(d => d.Impago);
+                var actual = deudasMes.FirstOrDefault(d => d.EnCurso && d.TieneDeudas);
+
+                <section class="ui-panel cmp-deudas" aria-labelledby="cmp-deudas">
+                    <div class="ui-panel-head">
+                        <h2 class="ui-h2" id="cmp-deudas">Deudas del año</h2>
+                        <span class="ui-muted">Cuánto de lo que había que pagar se pagó dentro de cada mes.</span>
+                    </div>
+
+                    <dl class="cmp-cifras">
+                        <div>
+                            <dt>Deudas previstas</dt>
+                            <dd>@Formato.Pesos(prevCerr)</dd>
+                            <dd class="sub">@TextoMesesCerrados(cerrados)</dd>
+                        </div>
+                        <div class="pos">
+                            <dt>Pagado dentro del mes</dt>
+                            <dd>@Formato.Pesos(pagCerr)</dd>
+                            <dd class="sub">@(prevCerr > 0 ? $"{Formato.Porcentaje(Math.Round(pagCerr / prevCerr * 100))} de lo previsto" : "Sin meses cerrados")</dd>
+                        </div>
+                        <div class="@(impCerr > 0 ? "neg" : "")">
+                            <dt>Quedó impago</dt>
+                            <dd>@Formato.Pesos(impCerr)</dd>
+                            <dd class="sub">@TextoImpagas(cerrados)</dd>
+                        </div>
+                        <div>
+                            <dt>Meses sin impagas</dt>
+                            <dd>@(cerrados.Count > 0 ? $"{cerrados.Count(d => d.Impagas == 0)} de {cerrados.Count}" : "—")</dd>
+                            <dd class="sub">@(actual is null ? "Meses cerrados con deudas" : $"{Formato.NombreMes(actual.Mes)} en curso: {Formato.Porcentaje(actual.Porcentaje)} pagado")</dd>
+                        </div>
+                    </dl>
+
+                    <div class="cmp-bloque">
+                        <div class="cmp-bloque-titulo">
+                            <h3 class="ui-h3">Mes a mes: pagado e impago</h3>
+                            <div class="cmp-leyenda" aria-hidden="true">
+                                <span><i class="pag"></i>Pagado en el mes</span>
+                                <span><i class="imp"></i>Impago o vencido</span>
+                                <span><i class="pp"></i>Por pagar</span>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <div class="cmp-graf">
+                                <div class="cmp-ejes" aria-hidden="true">
+                                    <span style="top:0"><i>@Compacto(tope)</i></span>
+                                    <span style="top:50%"><i>@Compacto(tope / 2)</i></span>
+                                    <span class="base"><i>0</i></span>
+                                </div>
+                                <ol class="cmp-barras" aria-label="Deudas por mes">
+                                    @foreach (var d in deudasMes)
+                                    {
+                                        var clase = !d.TieneDeudas ? "vacio" : !d.Cerrado ? "curso" : d.Impagas > 0 ? "mal" : "";
+                                        <li class="@clase" tabindex="@(d.TieneDeudas ? 0 : -1)">
+                                            <span class="cmp-pct">@EtiquetaBarra(d)</span>
+                                            <span class="cmp-col" aria-hidden="true">
+                                                @if (d.TieneDeudas)
+                                                {
+                                                    @if (d.PorPagar > 0) { <span class="pp" style="height:@Alto(d.PorPagar)"></span> }
+                                                    @if (d.Impago > 0) { <span class="imp" style="height:@Alto(d.Impago)"></span> }
+                                                    @if (d.Pagado > 0) { <span class="pag" style="height:@Alto(d.Pagado)"></span> }
+                                                }
+                                            </span>
+                                            <span class="cmp-mes">@Formato.MesCorto(d.Mes)</span>
+                                            @if (d.TieneDeudas)
+                                            {
+                                                <span class="cmp-tip" role="tooltip">
+                                                    <b>@Formato.NombreMes(d.Mes)@(d.Cerrado ? $" · {Formato.Porcentaje(d.Porcentaje)} pagado" : d.EnCurso ? " · en curso" : " · por venir")</b>
+                                                    <span>Previsto @Formato.Pesos(d.Previsto)</span>
+                                                    <span class="pos">Pagado en el mes @Formato.Pesos(d.Pagado)</span>
+                                                    @if (d.Impago > 0)
+                                                    {
+                                                        <span class="neg">@(d.Cerrado ? "Quedó impago" : "Vencido sin pagar") @Formato.Pesos(d.Impago)@(d.Cerrado ? $" ({d.Impagas} {(d.Impagas == 1 ? "deuda" : "deudas")})" : "")</span>
+                                                    }
+                                                    @if (d.PorPagar > 0)
+                                                    {
+                                                        <span>Por pagar @Formato.Pesos(d.PorPagar)</span>
+                                                    }
+                                                    @if (d.Cerrado && d.Impago == 0)
+                                                    {
+                                                        <span>Sin impagas</span>
+                                                    }
+                                                </span>
+                                            }
+                                        </li>
+                                    }
+                                </ol>
+                            </div>
+                        </div>
+                        <p class="ui-nota mb-0">La altura es lo previsto en deudas; arriba, el porcentaje pagado dentro del mes. Pasá el mouse por un mes para ver los montos.</p>
+                    </div>
+
+                    <div class="cmp-bloque">
+                        <div class="cmp-bloque-titulo">
+                            <h3 class="ui-h3">Cumplimiento por deuda</h3>
+                            <div class="cmp-leyenda" aria-hidden="true">
+                                <span><b class="cmp-c pag">✓</b>Pagada</span>
+                                <span><b class="cmp-c imp">✕</b>Impaga</span>
+                                <span><b class="cmp-c venc">!</b>Vencida</span>
+                                <span><b class="cmp-c parc">½</b>Pago parcial</span>
+                                <span><b class="cmp-c pend"></b>Pendiente</span>
+                                <span><b class="cmp-c nada"></b>No prevista</span>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="cmp-mapa">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Deuda</th>
+                                        @foreach (var mes in mesesMapa)
+                                        {
+                                            <th scope="col">@Formato.MesCorto(mes)</th>
+                                        }
+                                        <th scope="col" class="cmp-mapa-total">Impagas</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var fila in filasMapa)
+                                    {
+                                        <tr>
+                                            <th scope="row">@fila.Nombre</th>
+                                            @foreach (var mes in mesesMapa)
+                                            {
+                                                var deuda = fila.PorMes.GetValueOrDefault(mes);
+                                                var (claseC, simbolo, texto) = Celda(deuda);
+                                                <td>
+                                                    <span class="cmp-c @claseC" title="@($"{fila.Nombre} · {Formato.NombreMes(mes)}: {texto}")">
+                                                        @simbolo<span class="visually-hidden">@Formato.NombreMes(mes): @texto</span>
+                                                    </span>
+                                                </td>
+                                            }
+                                            <td class="cmp-mapa-total @(fila.Impagas > 0 ? "neg" : "tenue")">
+                                                @(fila.Impagas > 0 ? fila.Impagas.ToString() : "—")
+                                                @if (fila.Seguidas >= 2)
+                                                {
+                                                    <span> · @fila.Seguidas seguidas</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            }
+
             <section class="ui-panel sin-relleno">
                 <div class="ui-panel-head">
                     <h2 class="ui-h2">Mes a mes</h2>
@@ -51,6 +202,10 @@
                                 <th scope="colgroup" colspan="2" class="centro">Egresos</th>
                                 <th scope="colgroup" colspan="2" class="centro">Balance</th>
                                 <th scope="col" rowspan="2" class="num">Desvío</th>
+                                @if (hayDeudas)
+                                {
+                                    <th scope="col" rowspan="2" class="cmp-col-deudas">Deudas</th>
+                                }
                             </tr>
                             <tr>
                                 <th scope="col" class="num">Previsto</th>
@@ -69,7 +224,7 @@
                                     <th scope="row">@Formato.Capitalizar(m.NombreMes.ToLowerInvariant())</th>
                                     @if (!m.TieneDatos)
                                     {
-                                        <td colspan="7" class="tenue">Sin presupuesto</td>
+                                        <td colspan="@(hayDeudas ? 8 : 7)" class="tenue">Sin presupuesto</td>
                                     }
                                     else
                                     {
@@ -80,6 +235,29 @@
                                         <td class="num tenue">@Formato.PesosNegativo(m.BalancePresupuestado)</td>
                                         <td class="num @(m.BalanceReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(m.BalanceReal)</td>
                                         <td class="num @(desvio >= 0 ? "pos" : "neg")">@Formato.PesosConSigno(desvio)</td>
+                                        @if (hayDeudas)
+                                        {
+                                            var dm = deudasMes[m.Mes - 1];
+                                            <td class="cmp-col-deudas">
+                                                @if (dm.TieneDeudas)
+                                                {
+                                                    var cls = !dm.Cerrado ? "curso" : dm.Impagas > 0 ? "mal" : "ok";
+                                                    <span class="cmp-dd @cls">@Formato.Porcentaje(dm.Porcentaje)</span>
+                                                    @if (!dm.Cerrado)
+                                                    {
+                                                        <small class="tenue"> @(dm.EnCurso ? "en curso" : "por venir")</small>
+                                                    }
+                                                    else if (dm.Impagas > 0)
+                                                    {
+                                                        <small class="tenue"> @dm.Impagas @(dm.Impagas == 1 ? "impaga" : "impagas")</small>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <span class="tenue">—</span>
+                                                }
+                                            </td>
+                                        }
                                     }
                                 </tr>
                             }
@@ -94,11 +272,15 @@
                                 <td class="num">@Formato.PesosNegativo(totBalPres)</td>
                                 <td class="num @(totBalReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBalReal)</td>
                                 <td class="num @(totDesvio >= 0 ? "pos" : "neg")">@Formato.PesosConSigno(totDesvio)</td>
+                                @if (hayDeudas)
+                                {
+                                    <td class="cmp-col-deudas"></td>
+                                }
                             </tr>
                         </tfoot>
                     </table>
                 </div>
-                <p class="ui-nota px-3 pb-3">En rojo, los meses en que los egresos superaron lo previsto; en ámbar, los meses en que se cobró menos de lo previsto.</p>
+                <p class="ui-nota px-3 pb-3">En rojo, los meses en que los egresos superaron lo previsto; en ámbar, los meses en que se cobró menos de lo previsto.@(hayDeudas ? " En Deudas, el porcentaje pagado dentro del mes; en rojo, los meses que cerraron con deudas impagas." : "")</p>
             </section>
         </div>
     }
@@ -120,7 +302,134 @@
     private async Task Cargar()
     {
         cargando = true;
-        meses = await PresupuestoService.GetComparativoAnualAsync(anio);
+        var tMeses = PresupuestoService.GetComparativoAnualAsync(anio);
+        var tDeudas = PresupuestoService.GetDeudasAnioAsync(anio);
+        meses = await tMeses;
+        try
+        {
+            CalcularDeudas(await tDeudas);
+        }
+        catch
+        {
+            // Si no se pueden leer las deudas, el comparativo se muestra igual, sin esa parte.
+            CalcularDeudas([]);
+        }
         cargando = false;
     }
+
+    // ── Deudas del año ─────────────────────────────
+
+    private readonly DateTime hoy = DateTime.Today;
+    private List<DeudasDelMes> deudasMes = [];
+    private List<int> mesesMapa = [];
+    private List<FilaMapa> filasMapa = [];
+    private decimal tope;
+    private bool hayDeudas;
+
+    // Un mes del gráfico. Impago: lo que quedó sin pagar en un mes cerrado, o lo vencido
+    // en el mes en curso. PorPagar: lo que todavía no venció. Lo pagado de más en una
+    // deuda no compensa otra: cada una cuenta como mucho su previsto.
+    private record DeudasDelMes(int Mes, decimal Previsto, decimal Pagado, decimal Impago, decimal PorPagar,
+                                int Impagas, bool Cerrado, bool EnCurso)
+    {
+        public bool TieneDeudas => Previsto > 0;
+        public decimal Porcentaje => Previsto > 0 ? Math.Round(Pagado / Previsto * 100) : 0;
+    }
+
+    // Una fila del mapa: una deuda y su estado en cada mes. Seguidas: la racha más larga
+    // de meses consecutivos impagos.
+    private record FilaMapa(string Nombre, Dictionary<int, DeudaMesDto> PorMes, int Impagas, int Seguidas);
+
+    private void CalcularDeudas(List<DeudaMesDto> lista)
+    {
+        hayDeudas = lista.Count > 0;
+
+        deudasMes = Enumerable.Range(1, 12).Select(mes =>
+        {
+            var delMes = lista.Where(d => d.Mes == mes).ToList();
+            var cerrado = new DateTime(anio, mes, 1).AddMonths(1) <= hoy;
+            var atrasado = delMes.Where(d => d.Estado(hoy) is EstadoDeuda.Impaga or EstadoDeuda.Vencida).Sum(d => d.Pendiente);
+            return new DeudasDelMes(
+                mes,
+                delMes.Sum(d => d.Previsto),
+                delMes.Sum(d => Math.Min(d.Pagado, d.Previsto)),
+                atrasado,
+                delMes.Sum(d => d.Pendiente) - atrasado,
+                delMes.Count(d => d.Estado(hoy) == EstadoDeuda.Impaga),
+                cerrado,
+                anio == hoy.Year && mes == hoy.Month);
+        }).ToList();
+
+        tope = deudasMes.Count > 0 ? deudasMes.Max(d => d.Previsto) : 0;
+
+        // Columnas del mapa: los meses que tienen presupuesto (o, si no, los que tienen deudas).
+        mesesMapa = (meses ?? []).Where(m => m.TieneDatos).Select(m => m.Mes)
+            .Union(lista.Select(d => d.Mes)).Distinct().OrderBy(m => m).ToList();
+
+        filasMapa = lista
+            .GroupBy(d => d.ConceptoId)
+            .Select(g =>
+            {
+                var porMes = g.ToDictionary(d => d.Mes);
+                int racha = 0, maxRacha = 0;
+                foreach (var mes in mesesMapa)
+                {
+                    racha = porMes.TryGetValue(mes, out var d) && d.Estado(hoy) == EstadoDeuda.Impaga ? racha + 1 : 0;
+                    maxRacha = Math.Max(maxRacha, racha);
+                }
+                return new FilaMapa(
+                    g.OrderBy(d => d.Mes).Last().ConceptoNombre,
+                    porMes,
+                    g.Count(d => d.Estado(hoy) == EstadoDeuda.Impaga),
+                    maxRacha);
+            })
+            .OrderBy(f => f.Nombre)
+            .ToList();
+    }
+
+    private (string Clase, string Simbolo, string Texto) Celda(DeudaMesDto? d)
+    {
+        if (d is null) return ("nada", "", "no estaba prevista");
+        return d.Estado(hoy) switch
+        {
+            EstadoDeuda.Pagada => ("pag", "✓", $"pagada ({Formato.Pesos(d.Pagado)})"),
+            EstadoDeuda.Impaga => ("imp", "✕", $"impaga, faltaron {Formato.Pesos(d.Pendiente)} de {Formato.Pesos(d.Previsto)}"),
+            EstadoDeuda.Vencida => ("venc", "!", $"vencida, faltan {Formato.Pesos(d.Pendiente)}"),
+            EstadoDeuda.Parcial => ("parc", "½", $"pago parcial, faltan {Formato.Pesos(d.Pendiente)}"),
+            _ => ("pend", "", $"pendiente, {Formato.Pesos(d.Pendiente)}")
+        };
+    }
+
+    private string EtiquetaBarra(DeudasDelMes d)
+    {
+        if (!d.TieneDeudas) return "—";
+        if (d.EnCurso) return $"{Formato.Porcentaje(d.Porcentaje)} · en curso";
+        return Formato.Porcentaje(d.Porcentaje);
+    }
+
+    private static string TextoMesesCerrados(List<DeudasDelMes> cerrados)
+    {
+        if (cerrados.Count == 0) return "Todavía no cerró ningún mes";
+        if (cerrados.Count == 1) return $"Mes cerrado: {Formato.NombreMes(cerrados[0].Mes).ToLower(Formato.Ar)}";
+        return $"Meses cerrados ({Formato.MesCorto(cerrados[0].Mes).ToLower(Formato.Ar)} a {Formato.MesCorto(cerrados[^1].Mes).ToLower(Formato.Ar)})";
+    }
+
+    private static string TextoImpagas(List<DeudasDelMes> cerrados)
+    {
+        var impagas = cerrados.Sum(d => d.Impagas);
+        if (impagas == 0) return "Ninguna deuda quedó impaga";
+        var conImpagas = cerrados.Count(d => d.Impagas > 0);
+        return $"{impagas} {(impagas == 1 ? "deuda" : "deudas")} en {conImpagas} {(conImpagas == 1 ? "mes" : "meses")}";
+    }
+
+    // Altura de un tramo de barra, en proporción al mes con más deudas.
+    private string Alto(decimal valor) =>
+        (tope > 0 ? Math.Clamp(valor / tope * 100, 0, 100) : 0)
+            .ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    // "$ 4,5 M" / "$ 850 mil" para el eje del gráfico.
+    private static string Compacto(decimal valor) =>
+        valor >= 1_000_000 ? $"$ {(valor / 1_000_000).ToString("0.#", Formato.Ar)} M"
+        : valor >= 1_000 ? $"$ {(valor / 1_000).ToString("0", Formato.Ar)} mil"
+        : Formato.Pesos(valor);
 }

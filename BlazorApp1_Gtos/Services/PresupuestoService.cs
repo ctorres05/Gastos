@@ -119,6 +119,7 @@ public class PresupuestoService
                 {
                     ConceptoNombre = d.Concepto.Nombre,
                     Tipo = d.Concepto.Tipo,
+                    EsDeuda = d.Concepto.EsDeuda,
                     Presupuestado = d.ImportePresupuestado,
                     Gastado = gastado,
                     Diferencia = d.ImportePresupuestado - gastado,
@@ -127,6 +128,116 @@ public class PresupuestoService
                 };
             })
             .ToList();
+    }
+
+    // Deudas del presupuesto de un mes: lo previsto en cada concepto marcado como deuda
+    // y lo pagado (gastos de ese presupuesto). Las deudas con previsto en 0 no se listan.
+    public async Task<List<DeudaMesDto>> GetDeudasAsync(int anio, int mes)
+    {
+        var presupuesto = await _db.PresupuestosMensuales
+            .Include(p => p.Detalles)
+                .ThenInclude(d => d.Concepto)
+            .FirstOrDefaultAsync(p => p.Anio == anio && p.Mes == mes);
+
+        if (presupuesto is null) return [];
+
+        var deudas = presupuesto.Detalles
+            .Where(d => d.Concepto.EsDeuda && d.ImportePresupuestado > 0)
+            .ToList();
+        if (deudas.Count == 0) return [];
+
+        var conceptoIds = deudas.Select(d => d.ConceptoId).ToList();
+        var pagado = await _db.Gastos
+            .Where(g => g.PresupuestoMensualId == presupuesto.Id && conceptoIds.Contains(g.ConceptoId))
+            .GroupBy(g => g.ConceptoId)
+            .Select(g => new { ConceptoId = g.Key, Total = g.Sum(x => x.Importe) })
+            .ToDictionaryAsync(g => g.ConceptoId, g => g.Total);
+
+        return deudas
+            .Select(d => new DeudaMesDto
+            {
+                ConceptoId = d.ConceptoId,
+                ConceptoNombre = d.Concepto.Nombre,
+                Anio = anio,
+                Mes = mes,
+                Previsto = d.ImportePresupuestado,
+                Pagado = pagado.GetValueOrDefault(d.ConceptoId),
+                DiaVencimiento = d.Concepto.DiaVencimiento
+            })
+            .OrderBy(d => d.DiaVencimiento ?? 99)
+            .ThenBy(d => d.ConceptoNombre)
+            .ToList();
+    }
+
+    // Las deudas de todos los meses del año que tienen presupuesto, en una sola lista
+    // (para el comparativo anual). Cada fila es una deuda de un mes.
+    public async Task<List<DeudaMesDto>> GetDeudasAnioAsync(int anio)
+    {
+        var detalles = await _db.PresupuestosMensuales
+            .Where(p => p.Anio == anio)
+            .SelectMany(p => p.Detalles
+                .Where(d => d.Concepto.EsDeuda && d.ImportePresupuestado > 0)
+                .Select(d => new
+                {
+                    d.PresupuestoMensualId,
+                    p.Mes,
+                    d.ConceptoId,
+                    d.Concepto.Nombre,
+                    d.Concepto.DiaVencimiento,
+                    d.ImportePresupuestado
+                }))
+            .ToListAsync();
+        if (detalles.Count == 0) return [];
+
+        var presupuestoIds = detalles.Select(d => d.PresupuestoMensualId).Distinct().ToList();
+        var conceptoIds = detalles.Select(d => d.ConceptoId).Distinct().ToList();
+        var pagado = (await _db.Gastos
+                .Where(g => presupuestoIds.Contains(g.PresupuestoMensualId) && conceptoIds.Contains(g.ConceptoId))
+                .GroupBy(g => new { g.PresupuestoMensualId, g.ConceptoId })
+                .Select(g => new { g.Key.PresupuestoMensualId, g.Key.ConceptoId, Total = g.Sum(x => x.Importe) })
+                .ToListAsync())
+            .ToDictionary(g => (g.PresupuestoMensualId, g.ConceptoId), g => g.Total);
+
+        return detalles
+            .Select(d => new DeudaMesDto
+            {
+                ConceptoId = d.ConceptoId,
+                ConceptoNombre = d.Nombre,
+                Anio = anio,
+                Mes = d.Mes,
+                Previsto = d.ImportePresupuestado,
+                Pagado = pagado.GetValueOrDefault((d.PresupuestoMensualId, d.ConceptoId)),
+                DiaVencimiento = d.DiaVencimiento
+            })
+            .OrderBy(d => d.Mes)
+            .ThenBy(d => d.DiaVencimiento ?? 99)
+            .ThenBy(d => d.ConceptoNombre)
+            .ToList();
+    }
+
+    // Cumplimiento de las deudas en los últimos N meses (el actual incluido, "en curso").
+    public async Task<List<CumplimientoDeudasMesDto>> GetCumplimientoDeudasAsync(int meses)
+    {
+        meses = Math.Clamp(meses, 1, 12);
+        var hoy = DateTime.Today;
+        var resultado = new List<CumplimientoDeudasMesDto>();
+
+        for (int i = meses - 1; i >= 0; i--)
+        {
+            var fecha = hoy.AddMonths(-i);
+            var deudas = await GetDeudasAsync(fecha.Year, fecha.Month);
+            resultado.Add(new CumplimientoDeudasMesDto
+            {
+                Anio = fecha.Year,
+                Mes = fecha.Month,
+                Previsto = deudas.Sum(d => d.Previsto),
+                Pagado = deudas.Sum(d => Math.Min(d.Pagado, d.Previsto)),
+                CantidadImpagas = deudas.Count(d => d.Estado(hoy) == EstadoDeuda.Impaga),
+                EnCurso = i == 0
+            });
+        }
+
+        return resultado;
     }
 
     public async Task<List<ComparativoMesDto>> GetComparativoAnualAsync(int anio)

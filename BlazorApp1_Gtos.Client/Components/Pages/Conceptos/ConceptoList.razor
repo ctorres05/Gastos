@@ -83,7 +83,13 @@
                                             <span class="d-block ui-muted fw-normal">@c.Descripcion</span>
                                         }
                                     </th>
-                                    <td><Etiqueta Tipo="c.Tipo" /></td>
+                                    <td>
+                                        <Etiqueta Tipo="c.Tipo" />
+                                        @if (c.EsDeuda)
+                                        {
+                                            <span class="ui-etiqueta alerta sin-punto ms-1" title="@(c.DiaVencimiento is int d ? $"Vence el día {d}" : "Se paga sí o sí")">Deuda@(c.DiaVencimiento is int dv ? $" · día {dv}" : "")</span>
+                                        }
+                                    </td>
                                     <td>
                                         @if (c.Rubros.Any())
                                         {
