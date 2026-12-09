@@ -36,6 +36,24 @@ function aplicarEstiloComun() {
 }
 
 // Eje Y en pesos, sin borde, con grilla tenue.
+// Relleno del área bajo una curva: el color de la línea, que se desvanece hacia abajo.
+function degradado(chart, color) {
+    const area = chart.chartArea;
+    if (!area) return 'transparent';   // la primera vez, el gráfico todavía no tiene medidas
+    const g = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    g.addColorStop(0, conAlfa(color, .28));
+    g.addColorStop(1, conAlfa(color, 0));
+    return g;
+}
+
+// "#C5CAD6" -> "rgba(197, 202, 214, a)". Si el color no es hexadecimal, se usa tal cual.
+function conAlfa(color, alfa) {
+    const m = /^#([0-9a-f]{6})$/i.exec((color || '').trim());
+    if (!m) return color;
+    const n = parseInt(m[1], 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alfa})`;
+}
+
 function ejeYPesos() {
     return {
         beginAtZero: true,
@@ -170,33 +188,45 @@ window.sagfCharts = {
     },
 
     // Seguimiento: barras = gastado (rojas si superan lo previsto), línea escalonada punteada = previsto.
+    // Seguimiento de gastos: dos curvas. "Gastado" es una línea suave con el área sombreada;
+    // "Previsto", una curva punteada. Un mes excedido se marca en rojo (el punto y el tramo
+    // que llega a él). 'monotone' evita que la curva se pase por arriba o abajo de los datos.
     crearSeguimiento: function (canvasId, labels, presupuestadoData, gastadoData) {
         const normal = tema('--ui-barra'), excedido = tema('--ui-peligro');
-        const colores = gastadoData.map((g, i) => g > presupuestadoData[i] && presupuestadoData[i] > 0 ? excedido : normal);
+        const esExcedido = i => gastadoData[i] > presupuestadoData[i] && presupuestadoData[i] > 0;
+        const colores = gastadoData.map((g, i) => esExcedido(i) ? excedido : normal);
 
         return this._dibujar(canvasId, 'crearSeguimiento', arguments, ctx => new Chart(ctx, {
+            type: 'line',
             data: {
                 labels: labels,
                 datasets: [
                     {
-                        type: 'line',
                         label: 'Previsto',
                         data: presupuestadoData,
                         borderColor: tema('--ui-acento'),
                         borderWidth: 2,
                         borderDash: [6, 4],
+                        cubicInterpolationMode: 'monotone',
                         pointRadius: 0,
                         pointHoverRadius: 4,
-                        stepped: 'middle',
                         fill: false,
                         order: 0
                     },
                     {
-                        type: 'bar',
                         label: 'Gastado',
                         data: gastadoData,
-                        backgroundColor: colores,
-                        maxBarThickness: 48,
+                        borderColor: normal,
+                        borderWidth: 2.5,
+                        cubicInterpolationMode: 'monotone',
+                        segment: { borderColor: c => esExcedido(c.p1DataIndex) ? excedido : normal },
+                        fill: 'origin',
+                        backgroundColor: c => degradado(c.chart, normal),
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: colores,
+                        pointBorderColor: tema('--ui-superficie'),
+                        pointBorderWidth: 2,
                         order: 1
                     }
                 ]

@@ -54,14 +54,24 @@
 .pre-totales-lista dd {
     margin: 0;
     font-weight: 700;
+    white-space: nowrap;
 }
 
+/* El resultado va en dos renglones (etiqueta arriba, monto abajo y más grande): en el
+   panel angosto, etiqueta y monto juntos no entraban y el monto se partía. */
 .pre-totales-lista .pre-balance {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .125rem;
+    margin-top: .25rem;
+    padding-top: .75rem;
     border-bottom: 0;
 }
 
 .pre-totales-lista .pre-balance dd {
-    font-size: 1.2rem;
+    font-size: 1.5rem;
+    line-height: 1.2;
+    letter-spacing: -.01em;
 }
 
 .pre-acciones {
