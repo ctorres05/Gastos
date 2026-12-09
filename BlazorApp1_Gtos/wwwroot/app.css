@@ -999,6 +999,100 @@ body.ui-menu-abierto .ui-nav-link {
     padding-right: 1.25rem;
 }
 
+/* Tabla apilable: en el celular cada fila pasa a ser una tarjeta, con la primera celda
+   (th scope="row") como título y cada dato en su renglón con la etiqueta de su columna.
+   Cada <td> lleva data-label="Nombre de la columna"; un <td> sin data-label (por ejemplo,
+   "Sin presupuesto") se muestra como texto común. */
+@media (max-width: 640.98px) {
+    .ui-tabla-apilable,
+    .ui-tabla-apilable tbody,
+    .ui-tabla-apilable tfoot,
+    .ui-tabla-apilable tr {
+        display: block;
+        width: 100%;
+    }
+
+    .ui-tabla-apilable thead {
+        display: none;
+    }
+
+    .ui-tabla-apilable tr {
+        padding: .75rem 1rem;
+        border-bottom: 1px solid var(--ui-linea);
+    }
+
+    .ui-tabla-apilable tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .ui-tabla-apilable tfoot tr {
+        border-top: 2px solid var(--ui-linea-fuerte);
+        border-bottom: 0;
+    }
+
+    /* Mismo peso que las reglas de .ui-panel.sin-relleno, para poder sacar su relleno. */
+    .ui-panel.sin-relleno .ui-tabla.ui-tabla-apilable tr > *,
+    .ui-tabla.ui-tabla-apilable tr > * {
+        display: block;
+        padding: .2rem 0;
+        border: 0;
+        background: none;
+    }
+
+    .ui-tabla.ui-tabla-apilable tr > th {
+        padding-bottom: .375rem;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .ui-tabla.ui-tabla-apilable tr > td[data-label] {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        text-align: right;
+    }
+
+    .ui-tabla.ui-tabla-apilable td[data-label]::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        color: var(--ui-suave);
+        font-size: .8rem;
+        font-weight: 500;
+        text-align: left;
+    }
+
+    /* Las celdas vacías (por ejemplo, en el total) no ocupan lugar. */
+    .ui-tabla.ui-tabla-apilable td:empty {
+        display: none;
+    }
+
+    .ui-tabla.ui-tabla-apilable td.ui-col-barra {
+        width: auto;
+        min-width: 0;
+    }
+
+    .ui-tabla.ui-tabla-apilable td.ui-col-barra > * {
+        flex: 1;
+        max-width: 65%;
+    }
+
+    /* Filas apagadas (por ejemplo, "Sin presupuesto"): una sola línea compacta. */
+    .ui-tabla.ui-tabla-apilable tr.inactiva {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        padding-top: .5rem;
+        padding-bottom: .5rem;
+    }
+
+    .ui-tabla.ui-tabla-apilable tr.inactiva > th {
+        padding-bottom: .2rem;
+        font-size: .925rem;
+        font-weight: 500;
+    }
+}
+
 /* Acciones de fila: botones de texto discretos */
 .ui-accion {
     border: 0;

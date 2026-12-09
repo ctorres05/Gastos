@@ -277,6 +277,7 @@ Los colores de Bootstrap (`--bs-primary`, `--bs-success`, `--bs-danger`, `--bs-w
 | `ui-panel` (+ `sin-relleno`), `ui-panel-head`, `ui-h2`, `ui-h3` | Paneles blancos. `sin-relleno` para tablas que pegan al borde. |
 | `ui-cifras` (`<dl>`) | Fila de cifras clave (dt = etiqueta, dd = valor). |
 | `ui-tabla` | Tabla estándar. Celdas: `num` (derecha, sin cortes), `centro`, `acciones`, `tenue`; filas: `inactiva`. La primera columna va como `<th scope="row">`. Envolver en `<div class="table-responsive">`. |
+| `ui-tabla-apilable` | Se suma a `ui-tabla`: en el celular (≤ 640 px) cada fila pasa a ser una tarjeta con el `<th scope="row">` como título y cada `<td data-label="Columna">` en su renglón con esa etiqueta. Un `<td>` sin `data-label` se ve como texto común; uno vacío no se muestra. Usada en Resumen mensual y en Comparativo anual. |
 | `ui-accion` (+ `peligro`, `neutra`) | Botones de texto para acciones de fila. |
 | `ui-etiqueta` (+ `ingreso`, `egreso`, `activo`, `alerta`, `peligro`, `sin-punto`), `ui-etiquetas` | Píldoras de estado. |
 | `ui-col-barra`, `ui-barra*` | Columna y piezas de la barra de uso (las arma `BarraUso`). |
@@ -297,7 +298,7 @@ Al inicio del archivo se fijan los valores por defecto de Chart.js: fuente Publi
 
 | Función (`window.sagfCharts`) | Parámetros | Gráfico | La usa |
 |---|---|---|---|
-| `crearSeguimiento` | `canvasId, labels, presupuestadoData, gastadoData` | Barras de gastado (rojas si superan lo previsto) + línea punteada escalonada de previsto | Seguimiento de gastos |
+| `crearSeguimiento` | `canvasId, labels, presupuestadoData, gastadoData` | Curva de gastado con el área sombreada (punto y tramo en rojo si el mes supera lo previsto) + curva punteada de previsto | Seguimiento de gastos |
 | `crearGraficoUsuarios` | `canvasId, labels, ingresosData, egresosData` | Barras agrupadas (verde ingresos, azul egresos) | Aporte por usuario |
 | `crearDona` | `canvasId, labels, data, colors` | Dona | Egresos por rubro (paleta en `DonaEgresosRubros.Paleta`) |
 | `crearEvolucion` | `canvasId, labels, objetivoData, actualData` | Líneas objetivo contra acumulado | Mi presupuesto personal |
@@ -517,7 +518,6 @@ Agregarlo a `EmailsAutorizados` en `appsettings.json` (o por variable de entorno
 | 10 | Docs de planificación | `Documentacion/` (especificaciones, casos de uso, planificación) describe el diseño original; puede mencionar cosas que no se implementaron, como roles. Lo implementado es lo que figura en este documento. | `Documentacion/` |
 | 11 | Primera carga más pesada | La primera vez se descarga el runtime de .NET para WebAssembly (algunos MB; después queda en caché). Las pantallas no se prerenderizan (`prerender: false`), así que hasta que arranca se ve el layout sin contenido. | `Program.cs` del cliente, páginas |
 | 15 | Redirecciones con `returnUrl` | `AuthController` hace `Redirect(returnUrl)` sin validar que sea una URL local. Conviene usar `LocalRedirect` o `Url.IsLocalUrl`. | `Controllers/AuthController.cs` |
-| 12 | Tablas anchas en celular | Comparativo anual (8 columnas) y Resumen mensual requieren desplazamiento horizontal en pantallas chicas. Alternativa: tarjetas apiladas en móvil. | `Reportes/ComparativoAnual`, `ResumenMensual` |
 | 13 | Guardado en cada clic | Seguimiento de gastos escribe la configuración en la base en cada cambio de selección. Con pocos usuarios no importa. | `SeguimientoGastos.razor` |
 | 14 | `NombreMes` locales | `PresupuestoPersonalList/Form` y `PresupuestoForm` todavía tienen su propio `NombreMes` (para mensajes y etiquetas de gráficos). Se pueden reemplazar por `Formato.NombreMes`. | esas páginas |
 

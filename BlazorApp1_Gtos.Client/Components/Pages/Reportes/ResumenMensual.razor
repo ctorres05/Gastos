@@ -81,7 +81,7 @@
                         </span>
                     </div>
                     <div class="table-responsive">
-                        <table class="ui-tabla">
+                        <table class="ui-tabla ui-tabla-apilable">
                             <thead>
                                 <tr>
                                     <th scope="col">Deuda</th>
@@ -102,10 +102,10 @@
                                                 <span class="d-block ui-muted fw-normal">Vence el día @dia</span>
                                             }
                                         </th>
-                                        <td class="num tenue">@Formato.Pesos(d.Previsto)</td>
-                                        <td class="num">@Formato.Pesos(d.Pagado)</td>
-                                        <td class="num @(d.Pendiente > 0 ? "neg" : "")">@Formato.Pesos(d.Pendiente)</td>
-                                        <td><EtiquetaDeuda Deuda="d" /></td>
+                                        <td class="num tenue" data-label="Previsto">@Formato.Pesos(d.Previsto)</td>
+                                        <td class="num" data-label="Pagado">@Formato.Pesos(d.Pagado)</td>
+                                        <td class="num @(d.Pendiente > 0 ? "neg" : "")" data-label="Falta">@Formato.Pesos(d.Pendiente)</td>
+                                        <td data-label="Estado"><EtiquetaDeuda Deuda="d" /></td>
                                     </tr>
                                 }
                             </tbody>
@@ -138,7 +138,7 @@
                         </div>
 
                         <div class="table-responsive">
-                            <table class="ui-tabla">
+                            <table class="ui-tabla ui-tabla-apilable">
                                 <thead>
                                     <tr>
                                         <th scope="col">Concepto</th>
@@ -158,10 +158,10 @@
                                                 @r.ConceptoNombre
                                                 @if (r.EsDeuda) { <span class="ui-etiqueta alerta sin-punto ms-1">Deuda</span> }
                                             </th>
-                                            <td class="num">@Formato.Pesos(r.Gastado)</td>
-                                            <td class="num tenue">@Formato.Pesos(r.Presupuestado)</td>
-                                            <td class="ui-col-barra"><BarraUso Porcentaje="@(r.Presupuestado == 0 ? null : r.PorcentajeEjecucion)" EsIngreso="esIngreso" /></td>
-                                            <td class="num @(mal ? "neg" : "pos")">@Diferencia(r.Diferencia, esIngreso)</td>
+                                            <td class="num" data-label="Real">@Formato.Pesos(r.Gastado)</td>
+                                            <td class="num tenue" data-label="Previsto">@Formato.Pesos(r.Presupuestado)</td>
+                                            <td class="ui-col-barra" data-label="@(esIngreso ? "Cobrado" : "Usado")"><BarraUso Porcentaje="@(r.Presupuestado == 0 ? null : r.PorcentajeEjecucion)" EsIngreso="esIngreso" /></td>
+                                            <td class="num @(mal ? "neg" : "pos")" data-label="Diferencia">@Diferencia(r.Diferencia, esIngreso)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -181,7 +181,7 @@
                     </div>
 
                     <div class="table-responsive">
-                        <table class="ui-tabla">
+                        <table class="ui-tabla ui-tabla-apilable">
                             <thead>
                                 <tr>
                                     <th scope="col">Rubro</th>
@@ -208,11 +208,11 @@
                                                 @rb.RubroNombre
                                             }
                                         </th>
-                                        <td class="num">@Formato.Pesos(rb.EgresosReales)</td>
-                                        <td class="num tenue">@Formato.Pesos(rb.EgresosPresupuestados)</td>
-                                        <td class="ui-col-barra"><BarraUso Porcentaje="pct" /></td>
-                                        <td class="num">@Formato.Pesos(rb.IngresosReales)</td>
-                                        <td class="num @(rb.BalanceReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(rb.BalanceReal)</td>
+                                        <td class="num" data-label="Egresos">@Formato.Pesos(rb.EgresosReales)</td>
+                                        <td class="num tenue" data-label="Previsto">@Formato.Pesos(rb.EgresosPresupuestados)</td>
+                                        <td class="ui-col-barra" data-label="Usado"><BarraUso Porcentaje="pct" /></td>
+                                        <td class="num" data-label="Ingresos">@Formato.Pesos(rb.IngresosReales)</td>
+                                        <td class="num @(rb.BalanceReal >= 0 ? "pos" : "neg")" data-label="Balance">@Formato.PesosNegativo(rb.BalanceReal)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -225,11 +225,11 @@
                                 }
                                 <tr>
                                     <th scope="row">Total</th>
-                                    <td class="num">@Formato.Pesos(totEgrReal)</td>
-                                    <td class="num tenue">@Formato.Pesos(totEgrPres)</td>
-                                    <td class="ui-col-barra"><BarraUso Porcentaje="pctTotal" /></td>
-                                    <td class="num">@Formato.Pesos(resumenRubro!.Sum(rb => rb.IngresosReales))</td>
-                                    <td class="num @(totBal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBal)</td>
+                                    <td class="num" data-label="Egresos">@Formato.Pesos(totEgrReal)</td>
+                                    <td class="num tenue" data-label="Previsto">@Formato.Pesos(totEgrPres)</td>
+                                    <td class="ui-col-barra" data-label="Usado"><BarraUso Porcentaje="pctTotal" /></td>
+                                    <td class="num" data-label="Ingresos">@Formato.Pesos(resumenRubro!.Sum(rb => rb.IngresosReales))</td>
+                                    <td class="num @(totBal >= 0 ? "pos" : "neg")" data-label="Balance">@Formato.PesosNegativo(totBal)</td>
                                 </tr>
                             </tfoot>
                         </table>

@@ -71,17 +71,26 @@
     white-space: nowrap;
 }
 
-/* Las acciones se atenúan hasta que el puntero o el foco llegan a la fila. */
+/* Las acciones se leen siempre (gris suave) y toman su color al pasar por la fila o al llegar
+   con el teclado. Antes se atenuaban con opacidad y quedaban casi invisibles. */
 .mov-acciones {
     display: flex;
     gap: .125rem;
-    opacity: .35;
-    transition: opacity .15s;
 }
 
-.mov-item:hover .mov-acciones,
-.mov-item:focus-within .mov-acciones {
-    opacity: 1;
+.mov-acciones .ui-accion {
+    color: var(--ui-suave);
+    transition: color .15s, background-color .15s;
+}
+
+.mov-item:hover .mov-acciones .ui-accion,
+.mov-item:focus-within .mov-acciones .ui-accion {
+    color: var(--ui-acento);
+}
+
+.mov-item:hover .mov-acciones .ui-accion.peligro,
+.mov-item:focus-within .mov-acciones .ui-accion.peligro {
+    color: var(--ui-peligro);
 }
 
 @media (max-width: 576px) {
@@ -92,15 +101,16 @@
 
     .mov-acciones {
         grid-column: 1 / -1;
-        opacity: 1;
         margin-left: -.45rem;
     }
 }
 
+/* En el celular no hay "pasar el mouse": las acciones van con su color desde el principio. */
 @media (hover: none) {
-    .mov-acciones { opacity: 1; }
+    .mov-acciones .ui-accion { color: var(--ui-acento); }
+    .mov-acciones .ui-accion.peligro { color: var(--ui-peligro); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .mov-acciones { transition: none; }
+    .mov-acciones .ui-accion { transition: none; }
 }

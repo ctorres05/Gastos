@@ -194,7 +194,7 @@
                     <span class="ui-muted">El desvío compara el balance real con el previsto.</span>
                 </div>
                 <div class="table-responsive">
-                    <table class="ui-tabla">
+                    <table class="ui-tabla ui-tabla-apilable">
                         <thead>
                             <tr>
                                 <th scope="col" rowspan="2">Mes</th>
@@ -228,29 +228,32 @@
                                     }
                                     else
                                     {
-                                        <td class="num tenue">@Formato.Pesos(m.IngresosPresupuestados)</td>
-                                        <td class="num @(m.IngresosReales < m.IngresosPresupuestados ? "alerta" : "")">@Formato.Pesos(m.IngresosReales)</td>
-                                        <td class="num tenue">@Formato.Pesos(m.EgresosPresupuestados)</td>
-                                        <td class="num @(m.EgresosReales > m.EgresosPresupuestados ? "neg" : "")">@Formato.Pesos(m.EgresosReales)</td>
-                                        <td class="num tenue">@Formato.PesosNegativo(m.BalancePresupuestado)</td>
-                                        <td class="num @(m.BalanceReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(m.BalanceReal)</td>
-                                        <td class="num @(desvio >= 0 ? "pos" : "neg")">@Formato.PesosConSigno(desvio)</td>
+                                        <td class="num tenue" data-label="Ingresos previstos">@Formato.Pesos(m.IngresosPresupuestados)</td>
+                                        <td class="num @(m.IngresosReales < m.IngresosPresupuestados ? "alerta" : "")" data-label="Ingresos reales">@Formato.Pesos(m.IngresosReales)</td>
+                                        <td class="num tenue" data-label="Egresos previstos">@Formato.Pesos(m.EgresosPresupuestados)</td>
+                                        <td class="num @(m.EgresosReales > m.EgresosPresupuestados ? "neg" : "")" data-label="Egresos reales">@Formato.Pesos(m.EgresosReales)</td>
+                                        <td class="num tenue" data-label="Balance previsto">@Formato.PesosNegativo(m.BalancePresupuestado)</td>
+                                        <td class="num @(m.BalanceReal >= 0 ? "pos" : "neg")" data-label="Balance real">@Formato.PesosNegativo(m.BalanceReal)</td>
+                                        <td class="num @(desvio >= 0 ? "pos" : "neg")" data-label="Desvío">@Formato.PesosConSigno(desvio)</td>
                                         @if (hayDeudas)
                                         {
                                             var dm = deudasMes[m.Mes - 1];
-                                            <td class="cmp-col-deudas">
+                                            <td class="cmp-col-deudas" data-label="Deudas">
                                                 @if (dm.TieneDeudas)
                                                 {
                                                     var cls = !dm.Cerrado ? "curso" : dm.Impagas > 0 ? "mal" : "ok";
-                                                    <span class="cmp-dd @cls">@Formato.Porcentaje(dm.Porcentaje)</span>
-                                                    @if (!dm.Cerrado)
-                                                    {
-                                                        <small class="tenue"> @(dm.EnCurso ? "en curso" : "por venir")</small>
-                                                    }
-                                                    else if (dm.Impagas > 0)
-                                                    {
-                                                        <small class="tenue"> @dm.Impagas @(dm.Impagas == 1 ? "impaga" : "impagas")</small>
-                                                    }
+                                                    @* Un solo elemento: en el celular la celda es una fila con la etiqueta a la izquierda. *@
+                                                    <span>
+                                                        <span class="cmp-dd @cls">@Formato.Porcentaje(dm.Porcentaje)</span>
+                                                        @if (!dm.Cerrado)
+                                                        {
+                                                            <small class="tenue"> @(dm.EnCurso ? "en curso" : "por venir")</small>
+                                                        }
+                                                        else if (dm.Impagas > 0)
+                                                        {
+                                                            <small class="tenue"> @dm.Impagas @(dm.Impagas == 1 ? "impaga" : "impagas")</small>
+                                                        }
+                                                    </span>
                                                 }
                                                 else
                                                 {
@@ -265,13 +268,13 @@
                         <tfoot>
                             <tr>
                                 <th scope="row">Total</th>
-                                <td class="num">@Formato.Pesos(totIngPres)</td>
-                                <td class="num">@Formato.Pesos(totIngReal)</td>
-                                <td class="num">@Formato.Pesos(totEgrPres)</td>
-                                <td class="num">@Formato.Pesos(totEgrReal)</td>
-                                <td class="num">@Formato.PesosNegativo(totBalPres)</td>
-                                <td class="num @(totBalReal >= 0 ? "pos" : "neg")">@Formato.PesosNegativo(totBalReal)</td>
-                                <td class="num @(totDesvio >= 0 ? "pos" : "neg")">@Formato.PesosConSigno(totDesvio)</td>
+                                <td class="num" data-label="Ingresos previstos">@Formato.Pesos(totIngPres)</td>
+                                <td class="num" data-label="Ingresos reales">@Formato.Pesos(totIngReal)</td>
+                                <td class="num" data-label="Egresos previstos">@Formato.Pesos(totEgrPres)</td>
+                                <td class="num" data-label="Egresos reales">@Formato.Pesos(totEgrReal)</td>
+                                <td class="num" data-label="Balance previsto">@Formato.PesosNegativo(totBalPres)</td>
+                                <td class="num @(totBalReal >= 0 ? "pos" : "neg")" data-label="Balance real">@Formato.PesosNegativo(totBalReal)</td>
+                                <td class="num @(totDesvio >= 0 ? "pos" : "neg")" data-label="Desvío">@Formato.PesosConSigno(totDesvio)</td>
                                 @if (hayDeudas)
                                 {
                                     <td class="cmp-col-deudas"></td>
