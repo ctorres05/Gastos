@@ -36,6 +36,8 @@ if (string.IsNullOrWhiteSpace(connectionString))
 {
     connectionString = "Host=localhost;Database=sagf;Username=postgres;Password=postgres;SSL Mode=Disable;";
 }
+// Acepta también la dirección "postgresql://..." que da Neon (ver CadenaConexion).
+connectionString = CadenaConexion.Normalizar(connectionString);
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
 
